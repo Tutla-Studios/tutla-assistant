@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // @tutla/design ships TypeScript source with "use client" directives.
+  transpilePackages: ["@tutla/design"],
   serverExternalPackages: [
     "discord.js",
     "@discordjs/ws",

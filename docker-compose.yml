@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:17-alpine
-    restart: unless-stopped
+    restart: "no"
     environment:
       POSTGRES_USER: tutla
       POSTGRES_PASSWORD: tutla
@@ -18,7 +18,7 @@ services:
 
   app:
     build: .
-    restart: unless-stopped
+    restart: "no"
     env_file: .env
     environment:
       # Inside the compose network the DB is reachable as "postgres" (overrides .env's localhost:5433).
