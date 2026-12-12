@@ -5,7 +5,7 @@ import { BackgroundGrid } from '@tutla/design/animations'
 
 export const metadata: Metadata = {
   title: 'Tutla Assistant',
-  description: 'The official Tutla Assistant Discord bot — tools, image editing, AI, economy, games and more.',
+  description: 'A Discord bot for your server and for you: tickets, forms, moderation, levels, giveaways, image editing, AI, games and more.',
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
