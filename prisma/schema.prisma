@@ -122,6 +122,124 @@ model ServerSetting {
   @@map("server_setting")
 }
 
+/// Where a server's events are logged. Events are defined in src/bot/logging/events.ts.
+model ServerLogging {
+  guildId         String   @id
+  /// Where events without a channel of their own go.
+  channelId       String?
+  /// Event key to "on", "off" or a channel ID. Events that aren't in here use their default.
+  events          Json     @default("{}")
+  /// Channel IDs whose messages and voice activity aren't logged.
+  ignoredChannels Json     @default("[]")
+  /// Show the member's avatar big, instead of in the corner.
+  largeAvatars    Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+
+  @@map("server_logging")
+}
+
+/// The message for people joining or leaving a server.
+model ServerGreeting {
+  guildId   String
+  /// "welcome" or "leave"
+  kind      String
+  enabled   Boolean  @default(true)
+  channelId String?
+  /// MessageSpec, see src/lib/message-spec.ts
+  message   Json
+  /// MessageSpec sent to the new member directly. Welcome only.
+  dm        Json?
+  /// Roles given to new members. Welcome only.
+  roleIds   Json     @default("[]")
+  bots      Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@id([guildId, kind])
+  @@map("server_greeting")
+}
+
+/// A message the bot answers by itself.
+model AutoResponse {
+  id            Int      @id @default(autoincrement())
+  guildId       String
+  trigger       String
+  /// "contains", "word", "starts", "exact" or "regex"
+  match         String   @default("contains")
+  message       Json
+  /// Answer as a reply to the message.
+  reply         Boolean  @default(true)
+  deleteTrigger Boolean  @default(false)
+  /// Seconds before it answers again in the same channel.
+  cooldown      Int      @default(0)
+  /// Only in these channels. Empty means everywhere.
+  channelIds    Json     @default("[]")
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  @@index([guildId])
+  @@map("auto_response")
+}
+
+/// A message made with /embed or the dashboard, kept to send again.
+model SavedEmbed {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  name      String
+  message   Json
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, name])
+  @@map("saved_embed")
+}
+
+/// Collects the messages with the most of one reaction.
+model Starboard {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  channelId String
+  /// A unicode emoji, or the ID of a custom one.
+  emojiKey  String
+  /// As written in a message: "⭐" or "<:name:id>".
+  emoji     String
+  threshold Int      @default(3)
+  /// "board": one message with the top messages. "log": a message for each one.
+  mode      String   @default("board")
+  /// How many messages the board shows.
+  size      Int      @default(3)
+  message   Json
+  /// How each message looks on the board.
+  entry     String
+  /// Count the reaction of the message's own author.
+  selfStar  Boolean  @default(false)
+  enabled   Boolean  @default(true)
+  /// The board's message in Discord.
+  messageId String?
+  createdAt DateTime @default(now())
+
+  messages StarredMessage[]
+
+  @@index([guildId])
+  @@map("starboard")
+}
+
+model StarredMessage {
+  starboardId  Int
+  starboard    Starboard @relation(fields: [starboardId], references: [id], onDelete: Cascade)
+  messageId    String
+  channelId    String
+  count        Int
+  /// The variables of the message (src/lib/template.ts), so the board can be drawn without asking Discord for it.
+  values       Json
+  /// "log" mode: the bot's message about it.
+  logMessageId String?
+  createdAt    DateTime  @default(now())
+
+  @@id([starboardId, messageId])
+  @@index([starboardId, count])
+  @@index([messageId])
+  @@map("starred_message")
+}
+
 /// Tutla accounts allowed to change a server's settings, besides its Discord admins.
 model ServerTeamMember {
   guildId   String

@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
+import { CommandError, fetchJson } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
 export const category = CommandCategory.Tools
@@ -13,24 +14,21 @@ export const data = new SlashCommandBuilder()
   )
 
 export async function execute(ctx: ChatInputCommandInteraction) {
+  const typed = ctx.options.getString('url', true).trim()
+  const url = URL.parse(/^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`)
+  if (!url || !/^https?:$/.test(url.protocol) || !url.hostname.includes('.')) throw new CommandError("That doesn't look like a link.")
+
   await ctx.deferReply({ ephemeral: true })
-  const url = ctx.options.getString('url', true)
-  const apiKey = process.env.RAPID_API_KEY
-
-  if (!apiKey) {
-    await ctx.followUp('URL shortener is not configured (missing RAPID_API_KEY).')
-    return
+  // v.gd belongs to the same people, and steps in when is.gd is busy.
+  for (const host of ['is.gd', 'v.gd']) {
+    const data = await fetchJson<{ shorturl?: string; errormessage?: string }>(
+      `https://${host}/create.php?format=json&url=${encodeURIComponent(url.href)}`,
+      { signal: AbortSignal.timeout(8000) },
+    ).catch(() => null)
+    if (data?.shorturl) {
+      await ctx.editReply(data.shorturl)
+      return
+    }
   }
-
-  const res = await fetch('https://fast-url-shortener1.p.rapidapi.com/shorten', {
-    method: 'POST',
-    headers: {
-      'x-rapidapi-key': apiKey,
-      'x-rapidapi-host': 'fast-url-shortener1.p.rapidapi.com',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ url }),
-  })
-  const data = await res.json() as any
-  await ctx.followUp(data.shortened)
+  throw new CommandError("Couldn't shorten that link.")
 }

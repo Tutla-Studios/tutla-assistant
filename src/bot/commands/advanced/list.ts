@@ -11,7 +11,7 @@ export const subcommands: Record<string, CommandMeta> = {
   premium_users: { help: 'Lists everyone who has Tutla Premium.' },
   premium_commands: { help: 'Lists the commands that need Tutla Premium.' },
   mods: { help: "Lists the bot's installed mods (plugins)." },
-  fonts: { help: 'Lists the fonts you can use with /photoshop text.' },
+  fonts: { help: 'Lists the fonts you can use with /photoshop add text.' },
 }
 
 export const data = new SlashCommandBuilder()
@@ -25,7 +25,7 @@ export const data = new SlashCommandBuilder()
 interface RawCommand {
   name: string
   description: string
-  options?: { type: number; name: string; description: string }[]
+  options?: { type: number; name: string; description: string; options?: { type: number; name: string; description: string }[] }[]
 }
 
 function premiumCommands(): string {
@@ -33,7 +33,8 @@ function premiumCommands(): string {
   for (const cmd of commands.values()) {
     const json = cmd.data.toJSON() as RawCommand
     if (cmd.premium) lines.push(`${json.name}: ${json.description}`)
-    for (const sub of json.options ?? []) {
+    const subs = (json.options ?? []).flatMap((o) => (o.type === 2 ? (o.options ?? []).map((s) => ({ ...s, name: `${o.name} ${s.name}` })) : [o]))
+    for (const sub of subs) {
       if (sub.type === 1 && commandMeta(cmd, sub.name).premium && !cmd.premium) lines.push(`${json.name} ${sub.name}: ${sub.description}`)
     }
   }

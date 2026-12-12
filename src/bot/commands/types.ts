@@ -1,7 +1,9 @@
 import type {
+  AnySelectMenuInteraction,
   AutocompleteInteraction,
   ButtonInteraction,
   ChatInputCommandInteraction,
+  ModalSubmitInteraction,
   PermissionsString,
 } from 'discord.js'
 
@@ -72,7 +74,7 @@ export interface Command extends CommandMeta {
   data: { name: string; toJSON(): unknown }
   scope: CommandScope
   category: CommandCategory
-  /** Overrides per subcommand, for grouped commands like /photoshop. */
+  /** Overrides per subcommand, for grouped commands like /photoshop. In a subcommand group: "group subcommand". */
   subcommands?: Readonly<Record<string, CommandMeta>>
   /** For bot staff only. The command checks the admin level itself; this is for display. */
   staff?: boolean
@@ -84,6 +86,10 @@ export interface Command extends CommandMeta {
   autocomplete?(interaction: AutocompleteInteraction): Promise<void>
   /** Handles buttons whose custom ID starts with "<command name>:", even after a restart. */
   button?(interaction: ButtonInteraction): Promise<void>
+  /** The same for select menus. */
+  select?(interaction: AnySelectMenuInteraction): Promise<void>
+  /** The same for modals. */
+  modal?(interaction: ModalSubmitInteraction): Promise<void>
 }
 
 /** A command's metadata with the subcommand's own applied on top. */

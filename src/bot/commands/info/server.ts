@@ -1,5 +1,7 @@
-import { SlashCommandBuilder, InteractionContextType, Guild, type ChatInputCommandInteraction } from 'discord.js'
+import { ChannelType, SlashCommandBuilder, InteractionContextType, type Guild, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
+import { field, infoEmbed, num, when } from '@/bot/utils/embeds'
+import { CommandError } from '@/bot/utils/http'
 
 export const scope = CommandScope.Global
 export const category = CommandCategory.Info
@@ -12,55 +14,57 @@ export const data = new SlashCommandBuilder()
   .addStringOption((o) => o.setName('invite').setDescription('Invite code/link of another server'))
   .addStringOption((o) => o.setName('id').setDescription('ID of a server the bot is in'))
 
+const VERIFICATION = ['None', 'Low', 'Medium', 'High', 'Highest']
+
+function guildEmbed(g: Guild) {
+  const channels = g.channels.cache.filter((c) => !c.isThread())
+  const count = (...types: ChannelType[]) => channels.filter((c) => types.includes(c.type)).size
+  const online = g.presences.cache.filter((p) => p.status !== 'offline').size
+  const embed = infoEmbed(g.name)
+    .addFields(
+      field('Owner', `<@${g.ownerId}>`),
+      field('Members', `${num(g.memberCount)}${online ? ` (${num(online)} online)` : ''}`),
+      field('ID', g.id),
+      field('Created', when(g.createdAt), false),
+      field('Channels', `${count(ChannelType.GuildText, ChannelType.GuildAnnouncement)} text, ${count(ChannelType.GuildVoice, ChannelType.GuildStageVoice)} voice, ${count(ChannelType.GuildForum, ChannelType.GuildMedia)} forum, ${count(ChannelType.GuildCategory)} categories`, false),
+      field('Roles', num(Math.max(g.roles.cache.size - 1, 0))),
+      field('Emojis', num(g.emojis.cache.size)),
+      field('Stickers', num(g.stickers.cache.size)),
+      field('Boosts', `${g.premiumSubscriptionCount ?? 0} (level ${g.premiumTier})`),
+      field('Verification', VERIFICATION[g.verificationLevel]),
+      ...(g.vanityURLCode ? [field('Vanity link', `discord.gg/${g.vanityURLCode}`)] : []),
+    )
+    .setFooter({ text: 'Use /userinfo for details about the owner' })
+  if (g.description) embed.setDescription(g.description)
+  if (g.iconURL()) embed.setThumbnail(g.iconURL({ size: 512 }))
+  if (g.bannerURL()) embed.setImage(g.bannerURL({ size: 1024 }))
+  return embed
+}
+
 export async function execute(ctx: ChatInputCommandInteraction) {
   const invite = ctx.options.getString('invite')
   const id = ctx.options.getString('id')
   await ctx.deferReply()
 
-  let lines: string
-  let iconUrl: string | null = null
-  let ownerId: string | null = null
-
   if (invite) {
-    const inv = await ctx.client.fetchInvite(invite)
-    if (!inv.guild) {
-      await ctx.followUp('That invite does not point to a server.')
-      return
-    }
+    const inv = await ctx.client.fetchInvite(invite).catch(() => null)
+    if (!inv?.guild) throw new CommandError("That invite doesn't work, or doesn't point to a server.")
     const g = inv.guild
-    lines =
-      `Server Name: ${g.name}\n` +
-      `Server ID: ${g.id}\n` +
-      `Members: ${inv.memberCount ?? 'Unknown'}\n` +
-      `Server Creation Date: ${g.createdAt.toISOString()}\n`
-    iconUrl = g.iconURL()
-    if (g instanceof Guild) ownerId = g.ownerId
-  } else {
-    const g = id ? await ctx.client.guilds.fetch(id).catch(() => null) : ctx.guild
-    if (!g) {
-      await ctx.followUp(id ? "I'm not in a server with that ID." : 'Guild not found.')
-      return
-    }
-    const channels = await g.channels.fetch()
-    lines =
-      `Server Name: ${g.name}\n` +
-      `Server ID: ${g.id}\n` +
-      `Members: ${g.memberCount}\n` +
-      `Server Creation Date: ${g.createdAt.toISOString()}\n` +
-      `Channel Count: ${channels.size}\n`
-    iconUrl = g.iconURL()
-    ownerId = g.ownerId
+    const embed = infoEmbed(g.name).addFields(
+      field('Members', `${num(inv.memberCount)} (${num(inv.presenceCount)} online)`),
+      field('ID', g.id),
+      field('Created', when(g.createdAt), false),
+      field('Invite', inv.url),
+      field('Invited by', inv.inviter?.tag),
+      field('Expires', inv.expiresAt ? when(inv.expiresAt) : 'Never'),
+    )
+    if ('description' in g && g.description) embed.setDescription(g.description)
+    if (g.iconURL()) embed.setThumbnail(g.iconURL({ size: 512 }))
+    await ctx.editReply({ embeds: [embed] })
+    return
   }
 
-  if (ownerId) {
-    const owner = await ctx.client.users.fetch(ownerId)
-    lines +=
-      `-------OWNER INFO-------\n` +
-      `Owner ID: ${owner.id}\n` +
-      `Owner Name: ${owner.username}\n` +
-      `Owner Creation Date: ${owner.createdAt.toISOString()}\n\n` +
-      `You can use /userinfo <@${owner.id}> to get more data`
-  }
-
-  await ctx.followUp(`\`\`\`yml\n${lines}\`\`\`${iconUrl ? `\n[Icon](${iconUrl})` : ''}`)
+  const g = id ? ctx.client.guilds.cache.get(id) : ctx.guild
+  if (!g) throw new CommandError(id ? "I'm not in a server with that ID." : 'This only works in servers I have been added to.')
+  await ctx.editReply({ embeds: [guildEmbed(g)], allowedMentions: { parse: [] } })
 }

@@ -1,11 +1,12 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import * as cheerio from 'cheerio'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
-import { clip, fetchJson, fetchText } from '@/bot/utils/http'
+import { infoEmbed, when } from '@/bot/utils/embeds'
+import { clip, fetchJson } from '@/bot/utils/http'
+import { cached } from '@/lib/redis'
 
 export const scope = CommandScope.All
 export const category = CommandCategory.Computing
-export const help = 'Searches DuckDuckGo, Wikipedia, Wikimedia, the Tutla website, or universities by country.'
+export const help = 'Searches DuckDuckGo, Wikipedia, Wikimedia, the Tutla blog, or universities by country.'
 
 export const data = new SlashCommandBuilder()
   .setName('search')
@@ -17,7 +18,7 @@ export const data = new SlashCommandBuilder()
       .setRequired(true)
       .addChoices(
         { name: 'DuckDuckGo', value: 'ddg' },
-        { name: 'Tutla Website', value: 'tutla' },
+        { name: 'Tutla blog', value: 'tutla' },
         { name: 'Wikimedia', value: 'wm' },
         { name: 'Wikipedia', value: 'wiki' },
         { name: 'Universities in a country', value: 'uns' },
@@ -27,6 +28,8 @@ export const data = new SlashCommandBuilder()
   .addIntegerOption((o) =>
     o.setName('results').setDescription('Number of results (default 3)').setMinValue(1).setMaxValue(10),
   )
+
+const ENGINES: Record<string, string> = { ddg: 'DuckDuckGo', tutla: 'Tutla blog', wm: 'Wikimedia', wiki: 'Wikipedia', uns: 'Universities' }
 
 const WIKI_HEADERS = { 'User-Agent': 'tutla-assistant (Discord bot)' }
 
@@ -41,7 +44,7 @@ async function duckduckgo(query: string, results: number): Promise<string> {
   const data = await fetchJson<{ RelatedTopics: DdgTopic[]; AbstractText?: string; AbstractURL?: string }>(
     `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1`,
   )
-  let out = `## Results for \`${query}\`:\n`
+  let out = ''
   if (data.AbstractText) out += `${data.AbstractText} (<${data.AbstractURL}>)\n`
   for (const topic of data.RelatedTopics.slice(0, results)) {
     if (topic.Name) {
@@ -70,10 +73,11 @@ async function wikimedia(query: string, results: number): Promise<string> {
   })
   const data = await fetchJson<any>(`https://commons.wikimedia.org/w/api.php?${params}`, { headers: WIKI_HEADERS })
   const pages = Object.values<any>(data.query?.pages ?? {})
-  let out = `Results for \`${query}\`:\n`
+  let out = ''
   for (const page of pages) {
     const url = page.imageinfo?.[0]?.url
-    if (url) out += `[Image](${url})\n`
+    const name = String(page.title ?? 'Image').replace(/^File:|\.\w+$/g, '').replace(/[[\]_]/g, ' ')
+    if (url) out += `[${name}](${url})\n`
   }
   return out
 }
@@ -85,7 +89,7 @@ async function wikipedia(query: string, sentences: number): Promise<string> {
     { headers: WIKI_HEADERS },
   )
   const title: string | undefined = search.query?.search?.[0]?.title
-  if (!title) return `No Wikipedia page found for \`${query}\`.`
+  if (!title) return `No Wikipedia page found.`
   const summary = await fetchJson<any>(
     `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replaceAll(' ', '_'))}`,
     { headers: WIKI_HEADERS },
@@ -99,19 +103,46 @@ async function universities(country: string): Promise<string> {
   const list = await fetchJson<{ name: string; web_pages: string[] }[]>(
     `http://universities.hipolabs.com/search?country=${encodeURIComponent(country.toLowerCase())}`,
   )
-  let out = `Universities in ${country}:\n`
+  let out = ''
   for (const u of list.slice(0, 5)) out += `- [${u.name}](<${u.web_pages[0]}>)\n`
   return out
 }
 
-async function tutla(query: string): Promise<string> {
-  const html = await fetchText(`https://tutla.net/?s=${encodeURIComponent(query).replaceAll('%20', '+')}`)
-  const $ = cheerio.load(html)
-  let out = `### __Search Results for "${query}":__\n`
-  $('ul.wp-block-post-template li h2.wp-block-post-title a').each((_, el) => {
-    out += `- ${$(el).text().trim()}: <${$(el).attr('href')}>\n`
+interface BlogPost {
+  slug: string
+  title: string
+  summary: string
+  tags?: string[]
+  author: string
+  publishedAt: string | null
+  createdAt: string
+}
+
+/** Posts on tutla.net/blog. Its API has no search, so this ranks them itself. */
+async function tutla(query: string, results: number): Promise<string> {
+  const posts = await cached('search:tutla-blog', 10 * 60, async () => {
+    const all: BlogPost[] = []
+    for (let page = 1, pages = 1; page <= pages && page <= 10; page++) {
+      const data = await fetchJson<{ blogs: BlogPost[]; totalPages: number }>(`https://tutla.net/api/blogs?limit=50&page=${page}`)
+      all.push(...data.blogs)
+      pages = data.totalPages
+    }
+    return all
   })
-  return out
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const score = (p: BlogPost) => {
+    const [title, summary, tags] = [p.title, p.summary ?? '', (p.tags ?? []).join(' ')].map((t) => t.toLowerCase())
+    // Every word has to appear somewhere.
+    if (!words.every((w) => `${title} ${summary} ${tags}`.includes(w))) return 0
+    return words.reduce((sum, w) => sum + (title.includes(w) ? 3 : 0) + (tags.includes(w) ? 2 : 0) + (summary.includes(w) ? 1 : 0), 0)
+  }
+  return posts
+    .map((p) => ({ p, s: score(p) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, results)
+    .map(({ p }) => `### [${p.title}](https://tutla.net/blog/${p.slug})\n${clip(p.summary ?? '', 300)}\n-# ${p.author}, ${when(p.publishedAt ?? p.createdAt)}`)
+    .join('\n')
 }
 
 export async function execute(ctx: ChatInputCommandInteraction) {
@@ -119,7 +150,7 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   const query = ctx.options.getString('search', true)
   const results = ctx.options.getInteger('results') ?? 3
 
-  await ctx.reply({ content: 'Searching 🔎...', ephemeral: true })
+  await ctx.deferReply()
 
   let out: string
   switch (engine) {
@@ -136,7 +167,12 @@ export async function execute(ctx: ChatInputCommandInteraction) {
       out = await universities(query)
       break
     default:
-      out = await tutla(query)
+      out = await tutla(query, results)
   }
-  await ctx.followUp(clip(out))
+  const embed = infoEmbed(`${ENGINES[engine]}: ${query}`).setDescription(clip(out.trim(), 4000) || 'Nothing found.')
+  if (engine === 'wm') {
+    const picture = out.match(/\((https:[^)\s]+\.(?:jpe?g|png|gif|webp))\b/i)?.[1]
+    if (picture) embed.setImage(picture)
+  }
+  await ctx.editReply({ embeds: [embed] })
 }

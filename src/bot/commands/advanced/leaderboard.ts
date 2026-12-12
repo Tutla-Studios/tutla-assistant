@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
+import { infoEmbed, num } from '@/bot/utils/embeds'
 
 export const scope = CommandScope.Global
 export const category = CommandCategory.Economy
@@ -23,11 +24,15 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   const myValue = (me as Record<string, number> | null)?.[field] ?? 0
   const position = (await prisma.discordUser.count({ where: { [field]: { gt: myValue } } })) + 1
 
-  let out = `${field.toUpperCase()} LEADERBOARD\n`
-  top.forEach((row, i) => {
-    out += `#${i + 1} <@${row.id}>: ${(row as Record<string, unknown>)[field]}\n`
+  const label = field === 'xp' ? 'XP' : 'Coins'
+  const rows = top.map((row, i) => `**${i + 1}.** <@${row.id}>: ${num((row as Record<string, unknown>)[field] as number)}`)
+  await ctx.reply({
+    embeds: [
+      infoEmbed(`${label} leaderboard`)
+        .setDescription(rows.join('\n') || 'Nobody has any yet.')
+        .setFooter({ text: `You are #${position} with ${num(myValue)}` }),
+    ],
+    flags: MessageFlags.SuppressNotifications,
+    allowedMentions: { parse: [] },
   })
-  out += `\n======================\nYour Position: ${position}`
-
-  await ctx.reply({ content: out, flags: MessageFlags.SuppressNotifications, allowedMentions: { parse: [] } })
 }

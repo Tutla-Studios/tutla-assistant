@@ -3,7 +3,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ComponentType,
-  type ChatInputCommandInteraction,
+  type RepliableInteraction,
 } from 'discord.js'
 import { prisma } from '@/lib/prisma'
 import { AccountUnavailableError, accountForDiscord, type LinkedAccount } from '@/lib/account'
@@ -56,7 +56,7 @@ export async function isPremium(userId: string): Promise<boolean> {
 }
 
 /** Ask the user to accept the Terms of Service. Resolves true once accepted. */
-async function promptTerms(interaction: ChatInputCommandInteraction): Promise<boolean> {
+async function promptTerms(interaction: RepliableInteraction): Promise<boolean> {
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId('tos_accept').setLabel('Accept').setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId('tos_decline').setLabel('Decline').setStyle(ButtonStyle.Danger),
@@ -100,7 +100,7 @@ export function buildConnectRow(discordId: string) {
 }
 
 /** True if the user has connected a Tutla account. Otherwise asks them to, and returns false. */
-async function accountCheck(interaction: ChatInputCommandInteraction): Promise<boolean> {
+async function accountCheck(interaction: RepliableInteraction): Promise<boolean> {
   if (await linkedAccount(interaction.user.id)) return true
   await interaction.reply({
     content: 'This command needs a Tutla account. Connect yours, then run the command again.',
@@ -111,7 +111,7 @@ async function accountCheck(interaction: ChatInputCommandInteraction): Promise<b
 }
 
 /** True if the user has premium. Otherwise tells them how to get it, and returns false. */
-async function premiumCheck(interaction: ChatInputCommandInteraction): Promise<boolean> {
+export async function premiumCheck(interaction: RepliableInteraction): Promise<boolean> {
   const userId = interaction.user.id
   if (await isPremium(userId)) return true
   const connected = await linkedAccount(userId)
@@ -128,7 +128,7 @@ async function premiumCheck(interaction: ChatInputCommandInteraction): Promise<b
 }
 
 /** Server permissions from the command registry: any one of them is enough. */
-async function permissionCheck(interaction: ChatInputCommandInteraction, meta: CommandMeta, isAdmin: boolean): Promise<boolean> {
+async function permissionCheck(interaction: RepliableInteraction, meta: CommandMeta, isAdmin: boolean): Promise<boolean> {
   if (!meta.permissions?.length) return true
   if (meta.permissions.some((p) => interaction.memberPermissions?.has(p))) return true
   if (meta.staffBypass && isAdmin) return true
@@ -145,7 +145,7 @@ async function permissionCheck(interaction: ChatInputCommandInteraction, meta: C
  * Tutla account), asks for ToS acceptance on first use, and gives +1 XP per command.
  * Returns false if the interaction was already answered.
  */
-export async function commandCheck(interaction: ChatInputCommandInteraction, meta: CommandMeta): Promise<boolean> {
+export async function commandCheck(interaction: RepliableInteraction, meta: CommandMeta): Promise<boolean> {
   const userId = interaction.user.id
   const user = await prisma.discordUser.findUnique({ where: { id: userId } })
   const isAdmin = (user?.adminLevel ?? 0) >= AdminLevel.Admin

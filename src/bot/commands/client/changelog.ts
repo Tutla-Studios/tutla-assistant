@@ -2,6 +2,7 @@ import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.j
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
 import { clip } from '@/bot/utils/http'
+import { infoEmbed } from '@/bot/utils/embeds'
 
 export const scope = CommandScope.All
 export const category = CommandCategory.Bot
@@ -14,5 +15,5 @@ export const data = new SlashCommandBuilder()
 
 export async function execute(ctx: ChatInputCommandInteraction) {
   const entry = await prisma.changelogEntry.findFirst({ orderBy: { id: 'desc' } })
-  await ctx.reply(entry ? clip(entry.body) : 'No release notes yet.')
+  await ctx.reply({ embeds: [infoEmbed(entry ? `What's new in ${entry.version}` : "What's new").setDescription(entry ? clip(entry.body, 4096) : 'No release notes yet.')] })
 }

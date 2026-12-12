@@ -2,6 +2,7 @@ import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.j
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
+import { field, infoEmbed } from '@/bot/utils/embeds'
 import { fetchJson } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
@@ -31,6 +32,18 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   }
 
   const data = await fetchJson<Record<string, string>>(`https://ipinfo.io/${address}/json`)
-  const location = `${data.ip ?? 'N/A'}: ${data.country ?? 'N/A'}, ${data.region ?? 'N/A'}, ${data.city ?? 'N/A'}`
-  await ctx.reply(`${host}:\`\`\`${location}\`\`\``)
+  await ctx.reply({
+    embeds: [
+      infoEmbed(host).addFields(
+        field('IP address', data.ip),
+        field('Country', data.country),
+        field('Region', data.region),
+        field('City', data.city),
+        field('Timezone', data.timezone),
+        field('Coordinates', data.loc),
+        field('Network', data.org, false),
+        ...(data.hostname ? [field('Hostname', data.hostname, false)] : []),
+      ),
+    ],
+  })
 }

@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
+import { infoEmbed } from '@/bot/utils/embeds'
 import pkg from '../../../../package.json'
 
 export const scope = CommandScope.All
@@ -12,5 +13,5 @@ export const data = new SlashCommandBuilder()
   .setDescription('Tutla Assistance Version')
 
 export async function execute(ctx: ChatInputCommandInteraction) {
-  await ctx.reply(`Tutla Assistance v3 (${pkg.version})`)
+  await ctx.reply({ embeds: [infoEmbed('Tutla Assistance').setDescription(`Version ${pkg.version}`)] })
 }

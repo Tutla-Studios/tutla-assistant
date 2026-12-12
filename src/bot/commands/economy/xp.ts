@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
+import { infoEmbed, num } from '@/bot/utils/embeds'
 import { getAccount } from '@/bot/utils/economy'
 
 export const scope = CommandScope.All
@@ -14,5 +15,8 @@ export const data = new SlashCommandBuilder()
 export async function execute(ctx: ChatInputCommandInteraction) {
   const user = ctx.options.getUser('user') ?? ctx.user
   const account = await getAccount(user.id)
-  await ctx.reply({ content: `XP: ${account.xp}`, flags: MessageFlags.SuppressNotifications })
+  await ctx.reply({
+    embeds: [infoEmbed().setAuthor({ name: user.displayName, iconURL: user.displayAvatarURL() }).setDescription(`**${num(account.xp)}** XP`)],
+    flags: MessageFlags.SuppressNotifications,
+  })
 }

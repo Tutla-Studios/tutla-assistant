@@ -1,6 +1,7 @@
-import type { ButtonInteraction, ChatInputCommandInteraction, Interaction } from 'discord.js'
+import type { ChatInputCommandInteraction, Interaction, RepliableInteraction } from 'discord.js'
 import { commands, type Command } from '../commands'
-import { commandMeta } from '../commands/types'
+import { CommandCategory, commandMeta } from '../commands/types'
+import { logModCommand } from '../logging/handlers'
 import { commandCheck } from '../utils/checks'
 import { CommandError } from '../utils/http'
 
@@ -24,6 +25,11 @@ async function onCooldown(interaction: ChatInputCommandInteraction, command: Com
   return false
 }
 
+/** "subcommand" or "group subcommand", as in Command.subcommands. */
+function subcommandPath({ options }: ChatInputCommandInteraction): string | null {
+  return [options.getSubcommandGroup(false), options.getSubcommand(false)].filter(Boolean).join(' ') || null
+}
+
 export async function execute(interaction: Interaction) {
   if (interaction.isAutocomplete()) {
     // Autocomplete has no error reply: no suggestions is the best that can be shown.
@@ -32,9 +38,15 @@ export async function execute(interaction: Interaction) {
     })
     return
   }
-  if (interaction.isButton()) {
-    const command = commands.get(interaction.customId.split(':')[0])
-    if (command?.button) await runSafely(interaction, command, () => command.button!(interaction))
+  if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
+    // "<command name>:…". Anything else belongs to a collector that is still waiting for it.
+    const command = interaction.customId.includes(':') ? commands.get(interaction.customId.split(':')[0]) : undefined
+    const run =
+      interaction.isButton() ? command?.button && (() => command.button!(interaction))
+      : interaction.isModalSubmit() ? command?.modal && (() => command.modal!(interaction))
+      : interaction.isAnySelectMenu() ? command?.select && (() => command.select!(interaction))
+      : undefined
+    if (command && run) await runSafely(interaction, command, run)
     return
   }
   if (!interaction.isChatInputCommand()) return
@@ -43,16 +55,19 @@ export async function execute(interaction: Interaction) {
   if (!command) return
 
   await runSafely(interaction, command, async () => {
-    const meta = commandMeta(command, interaction.options.getSubcommand(false))
+    const meta = commandMeta(command, subcommandPath(interaction))
     if (!command.skipChecks && !(await commandCheck(interaction, meta))) return
     if (await onCooldown(interaction, command)) return
     await command.execute(interaction)
+    if (command.category === CommandCategory.Server && meta.permissions?.length) {
+      void logModCommand(interaction).catch((err) => console.error('Logging a command failed:', err))
+    }
   })
 }
 
 /** Run a handler, and answer with its error if it fails. */
 async function runSafely(
-  interaction: ChatInputCommandInteraction | ButtonInteraction,
+  interaction: RepliableInteraction,
   command: Command,
   run: () => Promise<void>,
 ) {

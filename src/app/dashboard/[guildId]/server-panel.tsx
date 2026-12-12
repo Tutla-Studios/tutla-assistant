@@ -1,12 +1,15 @@
 'use client'
 
-import { useState, useTransition, type CSSProperties } from 'react'
-import { Avatar, Badge, Breadcrumbs, Button, Checkbox, EmptyState, Input, Note, PageHeader, Panel, Select, StatCard, Tabs } from '@tutla/design'
+import { useEffect, useRef, useState } from 'react'
+import { Avatar, Badge, Breadcrumbs, Button, Checkbox, EmptyState, Input, Note, PageHeader, Panel, Select, StatCard } from '@tutla/design'
 import type { SettingField, SettingValue } from '@/bot/settings/builder'
 import type { TeamMember } from '@/lib/servers'
+import { IconChat, IconEmbed, IconInfo, IconLog, IconSettings, IconStar, IconUserPlus, IconUsers } from '../../icons'
 import { inviteLinks } from '../../site'
-import { addMember, removeMember, updateSetting, type ActionResult } from '../actions'
+import { addMember, removeMember, updateSetting } from '../actions'
 import { ServerIcon } from '../server-icon'
+import { Autoresponder, Embeds, Greetings, Logging, Starboards, type FeatureProps } from './features'
+import { row, text, title, useAction } from './ui'
 
 interface Props {
   server: { id: string; name: string; icon: string | null; botIsAdmin: boolean }
@@ -18,24 +21,9 @@ interface Props {
   canEditTeam: boolean
   viewerId: string
   clientId: string
-}
-
-const text: CSSProperties = { color: 'var(--text-body)', fontSize: '0.8rem', lineHeight: 1.7, margin: 0 }
-const title: CSSProperties = { margin: 0, fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-strong)' }
-const row: CSSProperties = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12 }
-
-/** Runs a server action, and keeps its error and whether it is still going. */
-function useAction() {
-  const [pending, start] = useTransition()
-  const [result, setResult] = useState<ActionResult | null>(null)
-  const run = (action: () => Promise<ActionResult>, onSuccess?: () => void) =>
-    start(async () => {
-      setResult(null)
-      const outcome = await action().catch((): ActionResult => ({ ok: false, error: 'Could not reach the server. Please try again.' }))
-      setResult(outcome)
-      if (outcome.ok) onSuccess?.()
-    })
-  return { pending, result, run, clear: () => setResult(null) }
+  features: Omit<FeatureProps, 'serverId'>
+  /** The tab in the URL. */
+  startTab?: string
 }
 
 function SettingCard({ serverId, field, saved }: { serverId: string; field: SettingField; saved: SettingValue | undefined }) {
@@ -149,16 +137,81 @@ function Team({ serverId, team, canEdit, viewerId }: { serverId: string; team: T
   )
 }
 
-const TABS = [
-  { id: 'settings', label: 'Settings' },
-  { id: 'team', label: 'Team' },
-  { id: 'details', label: 'Details' },
+const SECTIONS = [
+  {
+    title: 'Server',
+    items: [
+      { id: 'settings', label: 'Settings', Icon: IconSettings },
+      { id: 'team', label: 'Team', Icon: IconUsers },
+      { id: 'details', label: 'Details', Icon: IconInfo },
+    ],
+  },
+  {
+    title: 'Features',
+    items: [
+      { id: 'logging', label: 'Logging', Icon: IconLog },
+      { id: 'greetings', label: 'Welcome & leave', Icon: IconUserPlus },
+      { id: 'starboards', label: 'Starboards', Icon: IconStar },
+      { id: 'autoresponder', label: 'Autoresponder', Icon: IconChat },
+      { id: 'embeds', label: 'Embeds', Icon: IconEmbed },
+    ],
+  },
 ]
+const TABS = SECTIONS.flatMap((s) => s.items)
+
+/** The design system's sidebar, with more than one section. Links, so a page can be opened in a new tab. */
+function PanelNav({ active, counts, onOpen }: { active: string; counts: Record<string, number>; onOpen: (id: string) => void }) {
+  const ref = useRef<HTMLElement>(null)
+  // On a phone it's a bar that scrolls sideways: bring the open page into view.
+  useEffect(() => {
+    const nav = ref.current
+    const item = nav?.querySelector<HTMLElement>('[aria-current]')
+    if (nav && item) nav.scrollLeft += item.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - item.offsetWidth) / 2
+  }, [active])
+  return (
+    <aside ref={ref} className="tutla-sidebar server-nav">
+      {SECTIONS.map(({ title, items }) => (
+        <div key={title}>
+          <div className="tutla-sidebar-title">{title}</div>
+          <nav aria-label={title}>
+            {items.map(({ id, label, Icon }) => (
+              <a
+                key={id}
+                href={`?tab=${id}`}
+                aria-current={id === active ? 'page' : undefined}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+                  e.preventDefault()
+                  onOpen(id)
+                }}
+              >
+                <Icon width={16} height={16} style={{ flexShrink: 0 }} />
+                {label}
+                {counts[id] > 0 && <span className="server-nav-count">{counts[id]}</span>}
+              </a>
+            ))}
+          </nav>
+        </div>
+      ))}
+    </aside>
+  )
+}
 
 const date = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-export default function ServerPanel({ server, details, dates, fields, values, team, canEditTeam, viewerId, clientId }: Props) {
-  const [tab, setTab] = useState('settings')
+export default function ServerPanel({ server, details, dates, fields, values, team, canEditTeam, viewerId, clientId, features, startTab }: Props) {
+  const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) ? startTab! : 'settings')
+  const openTab = (id: string) => {
+    setTab(id)
+    window.history.replaceState(null, '', `?tab=${id}`)
+  }
+  const counts: Record<string, number> = {
+    team: team.length,
+    starboards: features.config.starboards.length,
+    autoresponder: features.config.autoResponses.length,
+    embeds: features.embeds.length,
+  }
+  const props: FeatureProps = { ...features, serverId: server.id }
   const { inviteServer } = inviteLinks(clientId)
 
   return (
@@ -181,26 +234,34 @@ export default function ServerPanel({ server, details, dates, fields, values, te
         </Note>
       )}
 
-      <Tabs items={TABS.map((t) => (t.id === 'team' ? { ...t, count: team.length } : t))} active={tab} onChange={setTab} style={{ marginBottom: 22 }} />
-
-      {tab === 'settings' && (
-        <div style={{ display: 'grid', gap: 14, alignItems: 'start', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 380px), 1fr))' }}>
-          {fields.map((f) => <SettingCard key={f.key} serverId={server.id} field={f} saved={values[f.key]} />)}
+      <div className="tutla-sidebar-layout server-layout">
+        <PanelNav active={tab} counts={counts} onOpen={openTab} />
+        <div>
+          {tab === 'settings' && (
+            <div style={{ display: 'grid', gap: 14, alignItems: 'start', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 380px), 1fr))' }}>
+              {fields.map((f) => <SettingCard key={f.key} serverId={server.id} field={f} saved={values[f.key]} />)}
+            </div>
+          )}
+          {tab === 'logging' && <Logging {...props} />}
+          {tab === 'greetings' && <Greetings {...props} />}
+          {tab === 'starboards' && <Starboards {...props} />}
+          {tab === 'autoresponder' && <Autoresponder {...props} />}
+          {tab === 'embeds' && <Embeds {...props} />}
+          {tab === 'team' && <Team serverId={server.id} team={team} canEdit={canEditTeam} viewerId={viewerId} />}
+          {tab === 'details' && (
+            <>
+              <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
+                {Object.entries(details).map(([label, value]) => <StatCard key={label} label={label.toLowerCase()} value={value} />)}
+              </div>
+              <Panel style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <p style={text}>Server created: {date(dates.created)}</p>
+                <p style={text}>Tutla Assistant joined: {date(dates.joined)}</p>
+                <p style={text}>Server ID: {server.id}</p>
+              </Panel>
+            </>
+          )}
         </div>
-      )}
-      {tab === 'team' && <Team serverId={server.id} team={team} canEdit={canEditTeam} viewerId={viewerId} />}
-      {tab === 'details' && (
-        <>
-          <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
-            {Object.entries(details).map(([label, value]) => <StatCard key={label} label={label.toLowerCase()} value={value} />)}
-          </div>
-          <Panel style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <p style={text}>Server created: {date(dates.created)}</p>
-            <p style={text}>Tutla Assistant joined: {date(dates.joined)}</p>
-            <p style={text}>Server ID: {server.id}</p>
-          </Panel>
-        </>
-      )}
+      </div>
     </>
   )
 }

@@ -8,7 +8,7 @@ import {
 } from 'discord.js'
 import sharp from 'sharp'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
-import { CommandError, fetchBuffer, fetchJson, rapidApi } from '@/bot/utils/http'
+import { CommandError, fetchBuffer, rapidApi } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
 export const category = CommandCategory.Tools
@@ -48,10 +48,10 @@ async function sanitize(phrase: string): Promise<string> {
 
 async function pronounce(ctx: ChatInputCommandInteraction, word: string) {
   await ctx.followUp({ content: 'Getting pronunciation', ephemeral: true })
-  const f = await fetchJson<any>(`https://ftapi.pythonanywhere.com/translate?dl=en&text=${encodeURIComponent(word)}`)
-  const audioUrl: string | undefined = f.pronunciation?.['source-text-audio']
-  if (!audioUrl) throw new CommandError('No word found')
-  await ctx.followUp({ files: [new AttachmentBuilder(await fetchBuffer(audioUrl), { name: 'pronunciation.mp3' })] })
+  // Google reads out at most 200 characters at a time.
+  const params = new URLSearchParams({ ie: 'UTF-8', client: 'tw-ob', tl: 'en', q: word.slice(0, 200) })
+  const audio = await fetchBuffer(`https://translate.google.com/translate_tts?${params}`)
+  await ctx.followUp({ files: [new AttachmentBuilder(audio, { name: 'pronunciation.mp3' })] })
 }
 
 async function sayAsWebhook(ctx: ChatInputCommandInteraction, user: User, text: string) {

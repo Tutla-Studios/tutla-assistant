@@ -1,3 +1,16 @@
 @import "tailwindcss";
 
 /* Colours, fonts and document defaults come from @tutla/design/styles (imported in layout.tsx). */
+
+/* The sidebar of a server's dashboard. It sits inside the page, so it looks like a panel.
+   Two classes each, because the design styles load after this file. */
+.tutla-sidebar-layout.server-layout { gap: 22px; align-items: flex-start; }
+.tutla-sidebar.server-nav {
+  position: sticky; top: 90px; display: flex; flex-direction: column; gap: 20px; padding: 18px 10px;
+  border: 1px solid var(--border-1); border-radius: var(--radius-lg);
+}
+.server-nav-count { margin-left: auto; padding: 1px 6px; border-radius: var(--radius-pill); border: 1px solid var(--border-1); font-size: 0.62rem; color: var(--text-muted); }
+@media (max-width: 767px) {
+  .tutla-sidebar-layout.server-layout { align-items: stretch; }
+  .tutla-sidebar.server-nav { position: static; flex-direction: row; gap: 4px; padding: 8px; }
+}

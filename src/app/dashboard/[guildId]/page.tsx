@@ -1,16 +1,39 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { PermissionFlagsBits } from 'discord.js'
+import { ChannelType, PermissionFlagsBits, type Guild } from 'discord.js'
 import { requireViewer } from '@/lib/viewer'
 import { botGuild, getSettings, listTeam, serverAccess } from '@/lib/servers'
 import { serverSettings } from '@/bot/settings'
+import { getConfig } from '@/bot/server/config'
+import { serverValues } from '@/bot/server/messages'
+import { DEFAULT_ENTRY, DEFAULT_GREETING, DEFAULT_STARBOARD, listEmbeds, POSTABLE } from '@/bot/server/store'
 import { Shell } from '../../shell'
 import ServerPanel from './server-panel'
 
 export const metadata: Metadata = { title: 'Server settings · Tutla Assistant' }
 
-export default async function Page({ params }: PageProps<'/dashboard/[guildId]'>) {
+/** The choices for everything that is set up with a channel, role or emoji. */
+function choices(guild: Guild) {
+  const me = guild.members.me
+  const position = (c: object) => ('rawPosition' in c ? Number(c.rawPosition) : 0)
+  const channels = [...guild.channels.cache.values()].filter((c) => !c.isThread()).sort((a, b) => position(a) - position(b))
+  const option = (c: (typeof channels)[number]) => ({ value: c.id, label: c.type === ChannelType.GuildCategory ? `${c.name} (category)` : `#${c.name}${c.parent ? ` (${c.parent.name})` : ''}` })
+  return {
+    channels: channels
+      .filter((c) => (POSTABLE as readonly ChannelType[]).includes(c.type) && me && c.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks]))
+      .map(option),
+    allChannels: channels.map(option),
+    roles: [...guild.roles.cache.values()]
+      .filter((r) => r.id !== guild.id && !r.managed && r.editable)
+      .sort((a, b) => b.position - a.position)
+      .map((r) => ({ value: r.id, label: `@${r.name}` })),
+    emojis: [...guild.emojis.cache.values()].map((e) => ({ value: e.toString(), label: `:${e.name}:` })),
+  }
+}
+
+export default async function Page({ params, searchParams }: PageProps<'/dashboard/[guildId]'>) {
   const { guildId } = await params
+  const { tab } = await searchParams
   if (!/^\d{15,21}$/.test(guildId)) notFound()
   const viewer = await requireViewer(`/dashboard/${guildId}`)
   const guild = botGuild(guildId)
@@ -18,7 +41,7 @@ export default async function Page({ params }: PageProps<'/dashboard/[guildId]'>
   const access = guild && (await serverAccess(guild, viewer))
   if (!guild || !access) notFound()
 
-  const [values, team] = await Promise.all([getSettings(guildId), listTeam(guildId)])
+  const [values, team, config, embeds] = await Promise.all([getSettings(guildId), listTeam(guildId), getConfig(guildId), listEmbeds(guildId)])
   return (
     <Shell>
       <ServerPanel
@@ -42,6 +65,15 @@ export default async function Page({ params }: PageProps<'/dashboard/[guildId]'>
         canEditTeam={access === 'admin'}
         viewerId={viewer.id}
         clientId={process.env.DISCORD_CLIENT_ID ?? ''}
+        startTab={typeof tab === 'string' ? tab : undefined}
+        features={{
+          ...choices(guild),
+          config,
+          embeds,
+          defaults: { greetings: DEFAULT_GREETING, starboards: DEFAULT_STARBOARD, entry: DEFAULT_ENTRY },
+          // Mentions and timestamps only become readable in Discord.
+          values: Object.fromEntries(Object.entries(serverValues(guild)).filter(([, v]) => v && !v.startsWith('<'))),
+        }}
       />
     </Shell>
   )

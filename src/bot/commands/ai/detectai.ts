@@ -52,6 +52,7 @@ export async function execute(ctx: ChatInputCommandInteraction) {
     const isAi = result?.documents?.[0]?.predicted_class === 'ai'
     await submit.followUp(`${isAi ? 'AI Detected' : 'No AI Detected'}\n-# ${doc}`)
   } catch (err) {
-    await submit.followUp({ content: err instanceof Error ? err.message : 'Oops! Something went wrong.', ephemeral: true })
+    console.error('AI detector failed:', err)
+    await submit.editReply("The AI detector isn't available right now.")
   }
 }

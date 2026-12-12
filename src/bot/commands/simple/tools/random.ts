@@ -4,7 +4,8 @@ import {
   GatewayIntentBits,
   type ChatInputCommandInteraction,
 } from 'discord.js'
-import { CommandError } from '@/bot/utils/http'
+import { CommandError, fetchBuffer, fetchJson, pick, randInt } from '@/bot/utils/http'
+import { cached } from '@/lib/redis'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
@@ -37,6 +38,24 @@ export const data = new SlashCommandBuilder()
   .addBooleanOption((opt) =>
     opt.setName('mention').setDescription('Mention the user (user type only)'),
   )
+
+const WIKI_HEADERS = { 'User-Agent': 'tutla-assistant (Discord bot)' }
+const PFP_STYLES = ['adventurer', 'avataaars', 'bottts', 'fun-emoji', 'lorelei', 'micah', 'notionists', 'open-peeps', 'personas', 'pixel-art', 'thumbs'] as const
+
+/** Photos of burgers on Wikimedia Commons. */
+function burgers(): Promise<string[]> {
+  return cached('random:burgers', 24 * 60 * 60, async () => {
+    const params = new URLSearchParams({
+      action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrlimit: '100',
+      gsrsearch: 'hamburger cheeseburger incategory:"Hamburgers|Cheeseburgers|Hamburgers in the United States" filemime:image/jpeg',
+      prop: 'imageinfo', iiprop: 'url', iiurlwidth: '800',
+    })
+    const data = await fetchJson(`https://commons.wikimedia.org/w/api.php?${params}`, { headers: WIKI_HEADERS })
+    const urls = Object.values<any>(data.query?.pages ?? {}).map((p) => p.imageinfo?.[0]?.thumburl).filter(Boolean)
+    if (!urls.length) throw new CommandError('All out of burgers. Try again in a minute.')
+    return urls
+  })
+}
 
 export async function execute(ctx: ChatInputCommandInteraction) {
   const type = ctx.options.getString('type', true)
@@ -71,24 +90,21 @@ export async function execute(ctx: ChatInputCommandInteraction) {
 
   if (type === 'image') {
     await ctx.deferReply()
-    const res = await fetch('https://picsum.photos/512/512')
-    const buf = Buffer.from(await res.arrayBuffer())
+    const buf = await fetchBuffer('https://picsum.photos/512/512')
     await ctx.followUp({ content: 'Random Image:', files: [new AttachmentBuilder(buf, { name: 'image.jpg' })] })
     return
   }
 
   if (type === 'pfp') {
     await ctx.deferReply()
-    const res = await fetch('https://loremflickr.com/320/240')
-    const buf = Buffer.from(await res.arrayBuffer())
-    await ctx.followUp({ content: 'Random PFP:', files: [new AttachmentBuilder(buf, { name: 'pfp.jpg' })] })
+    const buf = await fetchBuffer(`https://api.dicebear.com/9.x/${pick(PFP_STYLES)}/png?size=256&backgroundType=gradientLinear&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&seed=${randInt(1, 1e9)}`)
+    await ctx.followUp({ content: 'Random PFP:', files: [new AttachmentBuilder(buf, { name: 'pfp.png' })] })
     return
   }
 
   if (type === 'burger') {
     await ctx.deferReply()
-    const res = await fetch('https://foodish-api.com/api/images/burger')
-    const data = await res.json() as { image: string }
-    await ctx.followUp(data.image)
+    const buf = await fetchBuffer(pick(await burgers()), { headers: WIKI_HEADERS })
+    await ctx.followUp({ content: 'Random Burger:', files: [new AttachmentBuilder(buf, { name: 'burger.jpg' })] })
   }
 }

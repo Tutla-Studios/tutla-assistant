@@ -18,6 +18,7 @@ import * as socialmedia from './socialmedia/'
 import * as troll from './troll/'
 import * as advanced from './advanced/'
 import * as client from './client/'
+import * as server from './server/'
 export type { Command } from './types'
 import { CommandScope, type Command } from './types'
 
@@ -35,6 +36,7 @@ export const commands = new Collection<string, Command>([
   ...troll.commands,
   ...advanced.commands,
   ...client.commands,
+  ...server.commands,
 ])
 
 const ALL_CONTEXTS = [

@@ -1,15 +1,7 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
-import { rapidApi } from '@/bot/utils/http'
-
-function convertToString(data: Record<string, unknown>): string {
-  return Object.entries(data)
-    .map(([key, value]) => {
-      const spaced = key.replace(/(?<!^)(?=[A-Z])/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-      return `${spaced}: ${typeof value === 'object' ? JSON.stringify(value) : value}`
-    })
-    .join('\n')
-}
+import { field, infoEmbed, when } from '@/bot/utils/embeds'
+import { CommandError, rapidApi } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
 export const category = CommandCategory.Computing
@@ -21,8 +13,24 @@ export const data = new SlashCommandBuilder()
   .addStringOption((o) => o.setName('domain').setDescription('Domain name').setRequired(true))
 
 export async function execute(ctx: ChatInputCommandInteraction) {
-  const domain = ctx.options.getString('domain', true)
+  const typed = ctx.options.getString('domain', true).trim()
+  const domain = typed.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase()
   await ctx.deferReply()
-  const e = await rapidApi('https://whois40.p.rapidapi.com/whois', 'whois40.p.rapidapi.com', { params: { q: domain } })
-  await ctx.followUp(`\`\`\`yaml\n${convertToString(e).slice(0, 1980)}\`\`\``)
+  const e = await rapidApi<Record<string, string | undefined>>('https://whois40.p.rapidapi.com/whois', 'whois40.p.rapidapi.com', { params: { q: domain } })
+  if (!e.domainName) throw new CommandError(`No registration found for \`${domain}\`.`)
+  const each = (text: string | undefined, split: RegExp) => [...new Set((text ?? '').split(split).filter(Boolean))].join('\n').toLowerCase()
+
+  await ctx.editReply({
+    embeds: [
+      infoEmbed(e.domainName.toLowerCase()).addFields(
+        field('Registrar', e.registrar, false),
+        field('Registered', when(e.creationDate), false),
+        field('Updated', when(e.updatedDate), false),
+        field('Expires', when(e.registryExpiryDate ?? e.registrarRegistrationExpirationDate), false),
+        field('Name servers', each(e.nameServer, /\s+/)),
+        field('Status', (e.domainStatus ?? '').split(/\s+/).filter((w) => w && !w.startsWith('http')).join('\n')),
+        field('DNSSEC', e.dnssec),
+      ),
+    ],
+  })
 }

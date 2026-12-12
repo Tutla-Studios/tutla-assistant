@@ -13,6 +13,8 @@ import {
 import { CommandCategory, CommandScope, commandMeta } from '@/bot/commands/types'
 import { commands, type Command } from '@/bot/commands'
 import { TOS_URL } from '@/bot/utils/checks'
+import { BRAND } from '@/bot/utils/embeds'
+import { clip } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
 export const category = CommandCategory.Bot
@@ -75,7 +77,7 @@ function describeCommand(cmd: Command): string {
   for (const sub of subs) {
     if (sub.type === SUBCOMMAND_GROUP) {
       for (const s of sub.options ?? []) {
-        out += commandify(`${json.name} ${sub.name} ${s.name}`, s.description ?? '', s.options, isPremium(s.name))
+        out += commandify(`${json.name} ${sub.name} ${s.name}`, s.description ?? '', s.options, isPremium(`${sub.name} ${s.name}`))
       }
     } else {
       out += commandify(`${json.name} ${sub.name}`, sub.description ?? '', sub.options, isPremium(sub.name))
@@ -87,7 +89,7 @@ function describeCommand(cmd: Command): string {
 function buildPages(): EmbedBuilder[] {
   const pages: string[] = []
   for (const cmd of commands.values()) {
-    const line = describeCommand(cmd) + '\n'
+    const line = clip(describeCommand(cmd), 4000) + '\n'
     if (pages.length === 0 || pages[pages.length - 1].length + line.length > 1500) {
       pages.push(line)
     } else {
@@ -189,7 +191,8 @@ export async function execute(interaction: ChatInputCommandInteraction) {
       await interaction.reply({ content: `Command "${commandName}" not found.`, ephemeral: true })
       return
     }
-    await interaction.reply({ content: describeCommand(cmd), ephemeral: true })
+    // Big groups like /photoshop are longer than a message, but fit in an embed.
+    await interaction.reply({ embeds: [new EmbedBuilder().setDescription(clip(describeCommand(cmd), 4096)).setColor(BRAND)], ephemeral: true })
     return
   }
 
