@@ -12,6 +12,8 @@ interface Props {
   viewer: { name: string; username: string; avatarUrl: string | null; discord: { username: string | null } | null }
   profile: { coins: number; xp: number } | null
   premium: boolean
+  /** May open the admin panel. */
+  staff: boolean
   list: List
   clientId: string
   accountUrl: string
@@ -52,7 +54,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
   )
 }
 
-export default function ServerList({ viewer, profile, premium, list, clientId, accountUrl }: Props) {
+export default function ServerList({ viewer, profile, premium, staff, list, clientId, accountUrl }: Props) {
   const [query, setQuery] = useState('')
   const [pending, start] = useTransition()
   const { inviteServer } = inviteLinks(clientId)
@@ -85,6 +87,7 @@ export default function ServerList({ viewer, profile, premium, list, clientId, a
         description={viewer.discord ? `@${viewer.username} · Discord @${viewer.discord.username ?? 'connected'}` : `@${viewer.username}`}
         actions={
           <>
+            {staff && <Button size="sm" variant="ghost" href="/admin" magnetic={false}>Admin panel</Button>}
             <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(() => refreshServers())}>
               <IconRefresh width={14} height={14} /> {pending ? 'Refreshing…' : 'Refresh'}
             </Button>
@@ -109,7 +112,7 @@ export default function ServerList({ viewer, profile, premium, list, clientId, a
         </Note>
       )}
 
-      <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+      <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 225px), 1fr))', overflowWrap: 'anywhere' }}>
         <StatCard label="servers you can manage" value={manageable} />
         <StatCard label="coins" value={(profile?.coins ?? 0).toLocaleString('en')} />
         <StatCard label="XP" value={(profile?.xp ?? 0).toLocaleString('en')} />

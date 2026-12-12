@@ -22,7 +22,8 @@ import { SettingError } from '@/bot/settings/builder'
 import { CommandError, clip } from '@/bot/utils/http'
 import type { GreetingKind } from './config'
 import { buildMessage, channelValues, parseSpec, serverValues, userValues } from './messages'
-import { POSTABLE, saveAutoResponse, saveEmbed, saveGreeting, saveStarboard, sendEmbed } from './store'
+import { saveAutoResponse, saveEmbed, saveGreeting, saveStarboard, sendEmbed } from './store'
+import { POSTABLE } from './input'
 
 export type Target =
   | { type: 'embed'; name: string }

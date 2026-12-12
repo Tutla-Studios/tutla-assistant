@@ -183,7 +183,8 @@ export function MessageEditor({ value, onChange, context, disabled, values, labe
   }
   const wrongContent = templateError(value.content, context)
   const wrongDescription = e && templateError(e.description, context)
-  const LINK = 'https://… or ${user.avatar}'
+  // Not every message is about someone.
+  const LINK = `https://… or \${${CONTEXTS[context].some((v) => v.name === 'user.avatar') ? 'user.avatar' : 'server.icon'}}`
 
   return (
     <div style={columns(340)}>

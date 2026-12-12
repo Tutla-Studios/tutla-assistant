@@ -73,6 +73,30 @@ export const CONTEXTS = {
   starEntry: [{ name: 'rank', description: 'Place on the board', sample: '1' }, ...user('whoever wrote the message'), ...MESSAGE, ...STAR, ...CHANNEL, ...SERVER],
   starBoard: [{ name: 'entries', description: 'The list of top messages', sample: '**#1** ⭐ 12 …' }, ...STAR.filter((v) => v.name !== 'count'), ...CHANNEL, ...SERVER],
   embed: [...user('whoever sends it'), ...CHANNEL, ...SERVER],
+  autoDelete: [...user('whoever wrote the message'), { name: 'rule', description: 'Name of the rule', sample: 'No swearing' }, ...CHANNEL, ...SERVER],
+  /** Messages that aren't about anyone: auto messages, and the ones with buttons for roles, forms and tickets. */
+  panel: [...CHANNEL, ...SERVER],
+  ticket: [
+    ...user('whoever opened the ticket'),
+    { name: 'ticket.type', description: 'What they chose to open it', sample: 'Support' },
+    { name: 'ticket.reason', description: 'What they say it is about, if that is asked', sample: 'I can\'t see a channel' },
+    ...CHANNEL, ...SERVER,
+  ],
+  formResult: [
+    ...user('whoever filled in the form'),
+    { name: 'form.name', description: 'Name of the form', sample: 'Staff application' },
+    { name: 'reason', description: 'The reason that was given. Empty when there is none', sample: 'Great answers' },
+    { name: 'reviewer', description: 'Who accepted or rejected it', sample: 'Owner' },
+    ...SERVER,
+  ],
+  levelUp: [
+    ...user('whoever levelled up'),
+    { name: 'level', description: 'The new level', sample: '5' },
+    { name: 'xp', description: 'All their XP', sample: '1,155' },
+    { name: 'rank', description: 'Their place in the server', sample: '3' },
+    { name: 'role', description: 'The role they got for it. Empty when there is none', sample: '@Regular' },
+    ...CHANNEL, ...SERVER,
+  ],
 } satisfies Record<string, Variable[]>
 
 export type TemplateContext = keyof typeof CONTEXTS

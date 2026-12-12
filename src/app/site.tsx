@@ -1,19 +1,11 @@
 'use client'
 
-import type { CSSProperties } from 'react'
 import { Button, Navbar } from '@tutla/design'
 import { IconGithub } from './icons'
 
 export const GITHUB = 'https://github.com/TutlaMC/tutla-assistant'
 export const DISCORD = 'https://discord.tutla.net'
 export const TOS = 'https://tutla.net/legal'
-
-export const wrap: CSSProperties = {
-  maxWidth: 'var(--container-max)',
-  margin: '0 auto',
-  paddingLeft: 'var(--container-pad)',
-  paddingRight: 'var(--container-pad)',
-}
 
 export function inviteLinks(clientId: string) {
   const inviteAnywhere = `https://discord.com/oauth2/authorize?client_id=${clientId}&integration_type=1&scope=applications.commands`
@@ -26,6 +18,7 @@ export function SiteNavbar({ clientId }: { clientId: string }) {
   const { primaryHref } = inviteLinks(clientId)
   return (
     <Navbar
+      className="site-nav"
       brand="tutla"
       brandSuffix=".assistant"
       brandHref="/"

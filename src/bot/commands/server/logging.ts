@@ -3,7 +3,8 @@ import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/
 import { eventSetting, findLogEvent, LOG_EVENTS, LOG_GROUPS } from '@/bot/logging/events'
 import { dashboardRow, inServer, suggest } from '@/bot/server/command'
 import { getConfig } from '@/bot/server/config'
-import { POSTABLE, saveLogging, setLogEvent } from '@/bot/server/store'
+import { saveLogging, setLogEvent } from '@/bot/server/store'
+import { POSTABLE } from '@/bot/server/input'
 import { field, infoEmbed } from '@/bot/utils/embeds'
 import { CommandError } from '@/bot/utils/http'
 

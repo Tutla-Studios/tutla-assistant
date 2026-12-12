@@ -1,9 +1,10 @@
-/** Keeps the last N console lines in memory for /panel log (port of panel.py's PrintLogger). */
+/** Keeps the last console lines in memory, for /panel log and the admin panel. */
 
-const MAX_LINES = 50
-const lines: string[] = []
+const MAX_LINES = 300
 
-const g = globalThis as unknown as { __tutlaLogCapture?: boolean }
+const g = globalThis as unknown as { __tutlaLogCapture?: boolean; __tutlaLogLines?: string[] }
+/** Global, because Next.js gives the website a copy of this module of its own. */
+const lines = (g.__tutlaLogLines ??= [])
 
 export function installLogCapture() {
   if (g.__tutlaLogCapture) return

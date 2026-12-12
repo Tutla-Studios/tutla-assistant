@@ -8,7 +8,9 @@ import {
 } from 'discord.js'
 import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
-import { AdminLevel, getAdminLevel } from '@/bot/utils/checks'
+import { botStats, editUser, publishChangelog, restart } from '@/lib/admin'
+import { AdminLevel, EDITABLE, type EditableField } from '@/lib/admin-levels'
+import { adminLevel } from '@/bot/utils/checks'
 import { recentLogs } from '@/bot/utils/logs'
 
 export const scope = CommandScope.All
@@ -22,10 +24,8 @@ export const subcommands: Record<string, CommandMeta> = {
   ban: { help: 'Bans a user from using the bot, or unbans them.' },
   edit: { help: "Changes a user's stored data, such as coins or XP." },
 }
-// Panel commands do their own admin-level checks and must work even for bot-banned/ToS-less owners.
+// Checks the level itself, and has to work for staff who are banned or haven't accepted the terms.
 export const skipChecks = true
-
-const EDITABLE = ['xp', 'coins', 'premium', 'banned', 'admin_level'] as const
 
 export const data = new SlashCommandBuilder()
   .setName('panel')
@@ -75,12 +75,12 @@ export const data = new SlashCommandBuilder()
           .setName('data')
           .setDescription('Field to change')
           .setRequired(true)
-          .addChoices(...EDITABLE.map((f) => ({ name: f, value: f }))),
+          .addChoices(...Object.keys(EDITABLE).map((f) => ({ name: f, value: f }))),
       )
       .addStringOption((o) => o.setName('changed').setDescription('New value').setRequired(true)),
   )
 
-/** Minimum admin level per subcommand (levels documented in Utils.getAdminLevel). */
+/** The permission level each needs on the Tutla account. */
 const REQUIRED: Record<string, AdminLevel> = {
   log: AdminLevel.Owner,
   shell: AdminLevel.Owner,
@@ -96,45 +96,28 @@ async function shell(ctx: ChatInputCommandInteraction, cmd: string) {
   if (cmd === 'ldb') {
     const users = await prisma.discordUser.findMany({ orderBy: { createdAt: 'asc' } })
     const rows = users.map(
-      (u) => `${u.id} coins=${u.coins} xp=${u.xp} premium=${u.premium} banned=${u.banned} admin=${u.adminLevel}`,
+      (u) => `${u.id} coins=${u.coins} xp=${u.xp} premium=${u.premium} banned=${u.banned}`,
     )
     await ctx.reply({ content: `Tutla Shell > ldb\n${block(`discord_user (${users.length})\n` + rows.join('\n'))}`, ephemeral: true })
     return
   }
   if (cmd === 'stats') {
-    const mem = process.memoryUsage()
-    const stats = [
-      `uptime: ${Math.round(process.uptime())}s`,
-      `guilds: ${ctx.client.guilds.cache.size}`,
-      `ping: ${ctx.client.ws.ping}ms`,
-      `memory: ${Math.round(mem.rss / 1024 / 1024)}MB`,
-      `node: ${process.version}`,
-    ]
+    const s = await botStats(ctx.client)
+    const stats = [`uptime: ${s.uptime}s`, `guilds: ${s.servers}`, `ping: ${s.ping}ms`, `memory: ${s.memoryMb}MB`, `node: ${s.node}`]
     await ctx.reply({ content: `Tutla Shell > stats\n${block(stats.join('\n'))}`, ephemeral: true })
     return
   }
-  // sp: exit; docker compose's restart policy brings the app back up.
   await ctx.reply({ content: 'Tutla Shell > sp\nRestarting…', ephemeral: true })
-  console.warn(`Restart requested via /panel shell by ${ctx.user.id}`)
-  setTimeout(() => process.exit(0), 1000)
-}
-
-function parseValue(field: (typeof EDITABLE)[number], raw: string): number | boolean | null {
-  if (field === 'premium' || field === 'banned') {
-    if (/^(true|1|yes)$/i.test(raw)) return true
-    if (/^(false|0|no)$/i.test(raw)) return false
-    return null
-  }
-  const n = Number(raw)
-  if (!Number.isInteger(n)) return null
-  if (field === 'admin_level' && (n < 0 || n > 4)) return null
-  return n
+  restart(ctx.user.username)
 }
 
 export async function execute(ctx: ChatInputCommandInteraction) {
   const sub = ctx.options.getSubcommand()
-  if ((await getAdminLevel(ctx.user.id)) < REQUIRED[sub]) {
-    await ctx.reply({ content: "You don't have access to this panel command.", ephemeral: true })
+  // Reading the whole user table and restarting are for the highest level only.
+  const execution = sub === 'shell' ? ctx.options.getString('execution', true) : null
+  const needed = execution && execution !== 'stats' ? AdminLevel.Root : REQUIRED[sub]
+  if ((await adminLevel(ctx.user.id)) < needed) {
+    await ctx.reply({ content: `This needs a connected Tutla account with permission level ${needed} or higher.`, ephemeral: true })
     return
   }
 
@@ -144,7 +127,7 @@ export async function execute(ctx: ChatInputCommandInteraction) {
       return
 
     case 'shell':
-      await shell(ctx, ctx.options.getString('execution', true))
+      await shell(ctx, execution!)
       return
 
     case 'premium':
@@ -153,11 +136,7 @@ export async function execute(ctx: ChatInputCommandInteraction) {
       const field = sub === 'premium' ? 'premium' : 'banned'
       const current = await prisma.discordUser.findUnique({ where: { id: user.id }, select: { [field]: true } })
       const next = !(current as Record<string, boolean> | null)?.[field]
-      await prisma.discordUser.upsert({
-        where: { id: user.id },
-        update: { [field]: next },
-        create: { id: user.id, [field]: next },
-      })
+      await editUser(user.id, field, next, ctx.user.username)
       const msg =
         sub === 'premium'
           ? next ? `Gave ${user} premium!` : `Revoked premium off ${user}!`
@@ -181,26 +160,15 @@ export async function execute(ctx: ChatInputCommandInteraction) {
       )
       const modal = await ctx.awaitModalSubmit({ filter: (i) => i.customId === customId, time: 15 * 60_000 }).catch(() => null)
       if (!modal) return
-      await prisma.changelogEntry.create({ data: { version, body: modal.fields.getTextInputValue('body') } })
+      await publishChangelog(version, modal.fields.getTextInputValue('body'), ctx.user.username)
       await modal.reply({ content: `Published the release notes for ${version}.`, ephemeral: true })
       return
     }
 
     case 'edit': {
       const user = ctx.options.getUser('user', true)
-      const field = ctx.options.getString('data', true) as (typeof EDITABLE)[number]
-      const raw = ctx.options.getString('changed', true)
-      const value = parseValue(field, raw)
-      if (value === null) {
-        await ctx.reply({ content: `Invalid value \`${raw}\` for \`${field}\`.`, ephemeral: true })
-        return
-      }
-      const column = field === 'admin_level' ? 'adminLevel' : field
-      await prisma.discordUser.upsert({
-        where: { id: user.id },
-        update: { [column]: value },
-        create: { id: user.id, [column]: value },
-      })
+      const field = ctx.options.getString('data', true) as EditableField
+      const value = await editUser(user.id, field, ctx.options.getString('changed', true), ctx.user.username)
       await ctx.reply({ content: `Edited ${field} for ${user} to ${value}`, ephemeral: true })
       return
     }

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Badge, Button, Checkbox, EmptyState, Input, Panel, Select, Textarea } from '@tutla/design'
 import type { AutoResponseConfig, GreetingConfig, GreetingKind, LoggingConfig, ServerConfig, StarboardConfig } from '@/bot/server/config'
 import { eventSetting, LOG_EVENTS, LOG_GROUPS } from '@/bot/logging/events'
+import type { GiveawayEntryView, LeaderboardEntry, SubmissionEntry } from '@/lib/features'
 import { embedMessage, textMessage, type MessageSpec } from '@/lib/message-spec'
 import { render, sampleValues, templateError } from '@/lib/template'
 import { postEmbed, removeAutoResponse, removeEmbed, removeStarboard, updateAutoResponse, updateEmbed, updateGreeting, updateLogging, updateStarboard } from '../actions'
@@ -19,6 +20,16 @@ export interface FeatureProps {
   allChannels: Option[]
   roles: Option[]
   emojis: Option[]
+  categories: Option[]
+  /** Every role, also the ones the bot can't give. */
+  allRoles: Option[]
+  submissions: SubmissionEntry[]
+  giveaways: GiveawayEntryView[]
+  leaderboard: { rows: LeaderboardEntry[]; total: number }
+  premium: boolean
+  /** Can manage the Discord server, instead of only being on its team. */
+  admin: boolean
+  viewerDiscordId: string | null
   defaults: {
     greetings: Record<GreetingKind, MessageSpec>
     starboards: Record<'board' | 'log', MessageSpec>
@@ -28,7 +39,7 @@ export interface FeatureProps {
   values: Record<string, string>
 }
 
-const Intro = ({ children }: { children: ReactNode }) => <p style={{ ...text, maxWidth: '75ch' }}>{children}</p>
+export const Intro = ({ children }: { children: ReactNode }) => <p style={{ ...text, maxWidth: '75ch' }}>{children}</p>
 
 // ── logging ──────────────────────────────────────────────────────────────────
 
@@ -99,9 +110,9 @@ export function Logging({ serverId, config, channels, allChannels }: FeatureProp
 
 // ── welcome and leave ────────────────────────────────────────────────────────
 
-function Greeting({ kind, serverId, config, channels, roles, defaults, values }: FeatureProps & { kind: GreetingKind }) {
+function Greeting({ kind, serverId, config, channels, defaults, values }: FeatureProps & { kind: GreetingKind }) {
   const saved = config.greetings[kind]
-  const [value, setValue] = useState<GreetingConfig>(saved ?? { enabled: false, channelId: null, message: defaults.greetings[kind], dm: null, roleIds: [], bots: false })
+  const [value, setValue] = useState<GreetingConfig>(saved ?? { enabled: false, channelId: null, message: defaults.greetings[kind], dm: null, bots: false })
   const { pending, result, run, clear } = useAction()
   const set = (change: Partial<GreetingConfig>) => {
     clear()
@@ -118,9 +129,6 @@ function Greeting({ kind, serverId, config, channels, roles, defaults, values }:
       </div>
       <div style={columns()}>
         <Pick label="Channel" value={value.channelId ?? ''} options={channels} disabled={pending} none={welcome ? "Don't post a message" : 'Not set'} onChange={(id) => set({ channelId: id || null })} />
-        {welcome && (
-          <PickMany label="Roles for new members" hint="Only roles below Tutla Assistant's own, that can't moderate." values={value.roleIds} options={roles} disabled={pending} onChange={(roleIds) => set({ roleIds })} />
-        )}
       </div>
       <MessageEditor context={kind} values={values} value={value.message} disabled={pending} onChange={(message) => set({ message })} />
       {welcome && (
@@ -140,7 +148,7 @@ function Greeting({ kind, serverId, config, channels, roles, defaults, values }:
 export function Greetings(props: FeatureProps) {
   return (
     <div style={stack}>
-      <Intro>Posted when someone joins or leaves. Try them in Discord with <code>/greeting test</code>.</Intro>
+      <Intro>Posted when someone joins or leaves. Try them in Discord with <code>/greeting test</code>. Roles for new members are under Autoroles.</Intro>
       <Greeting kind="welcome" {...props} />
       <Greeting kind="leave" {...props} />
     </div>
@@ -149,7 +157,7 @@ export function Greetings(props: FeatureProps) {
 
 // ── lists of things that open into a form ────────────────────────────────────
 
-function Items<T extends { id: number }>({ items, name, describe, form, add, empty, remove }: {
+export function Items<T extends { id: number }>({ items, name, describe, form, add, empty, remove }: {
   items: T[]
   name: (item: T) => ReactNode
   describe: (item: T) => ReactNode

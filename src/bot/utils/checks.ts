@@ -6,31 +6,13 @@ import {
   type RepliableInteraction,
 } from 'discord.js'
 import { prisma } from '@/lib/prisma'
+import { AdminLevel } from '@/lib/admin-levels'
 import { AccountUnavailableError, accountForDiscord, type LinkedAccount } from '@/lib/account'
 import { permissionLabel, type CommandMeta } from '@/bot/commands/types'
 import { premiumUrl, siteUrl } from '@/lib/urls'
 import { CommandError } from './http'
 
 export const TOS_URL = 'https://tutla.net/legal'
-
-/**
- * Admin levels (from the Python bot's Utils.getAdminLevel):
- * 0 user · 1 can add/remove premium · 2 admin commands (counts as premium, can't be bot-banned)
- * 3 can bot-ban users · 4 owner (logs, shell, edit user data)
- */
-export enum AdminLevel {
-  User = 0,
-  Premium = 1,
-  Admin = 2,
-  Moderator = 3,
-  Owner = 4,
-}
-
-/** Admin levels live in the database. Set the first owner with `npm run bot:admin -- <discord id> 4`. */
-export async function getAdminLevel(userId: string): Promise<number> {
-  const user = await prisma.discordUser.findUnique({ where: { id: userId }, select: { adminLevel: true } })
-  return user?.adminLevel ?? AdminLevel.User
-}
 
 /** The user's connected Tutla account, or null. Tells the user to try again when it can't be known. */
 async function linkedAccount(userId: string): Promise<LinkedAccount | null> {
@@ -42,17 +24,18 @@ async function linkedAccount(userId: string): Promise<LinkedAccount | null> {
   }
 }
 
+/** The permission level of their connected Tutla account. 0 without one. */
+export const adminLevel = async (userId: string): Promise<number> => (await linkedAccount(userId))?.permissionLevel ?? AdminLevel.User
+
 /**
  * True if the user has premium: their connected Tutla account has Tutla Premium, they were given it
- * with /panel premium, or they are admin level 2+.
+ * by staff, or they are staff themselves.
  */
 export async function isPremium(userId: string): Promise<boolean> {
-  const user = await prisma.discordUser.findUnique({
-    where: { id: userId },
-    select: { premium: true, adminLevel: true },
-  })
-  if (user?.premium || (user?.adminLevel ?? 0) >= AdminLevel.Admin) return true
-  return ((await linkedAccount(userId))?.premiumTier ?? 0) > 0
+  const user = await prisma.discordUser.findUnique({ where: { id: userId }, select: { premium: true } })
+  if (user?.premium) return true
+  const account = await linkedAccount(userId)
+  return !!account && (account.premiumTier > 0 || account.permissionLevel >= AdminLevel.Admin)
 }
 
 /** Ask the user to accept the Terms of Service. Resolves true once accepted. */
@@ -128,10 +111,10 @@ export async function premiumCheck(interaction: RepliableInteraction): Promise<b
 }
 
 /** Server permissions from the command registry: any one of them is enough. */
-async function permissionCheck(interaction: RepliableInteraction, meta: CommandMeta, isAdmin: boolean): Promise<boolean> {
+async function permissionCheck(interaction: RepliableInteraction, meta: CommandMeta): Promise<boolean> {
   if (!meta.permissions?.length) return true
   if (meta.permissions.some((p) => interaction.memberPermissions?.has(p))) return true
-  if (meta.staffBypass && isAdmin) return true
+  if (meta.staffBypass && (await adminLevel(interaction.user.id)) >= AdminLevel.Admin) return true
   await interaction.reply({
     content: `You need this permission to use this command: ${meta.permissions.map(permissionLabel).join(' or ')}.`,
     ephemeral: true,
@@ -148,9 +131,8 @@ async function permissionCheck(interaction: RepliableInteraction, meta: CommandM
 export async function commandCheck(interaction: RepliableInteraction, meta: CommandMeta): Promise<boolean> {
   const userId = interaction.user.id
   const user = await prisma.discordUser.findUnique({ where: { id: userId } })
-  const isAdmin = (user?.adminLevel ?? 0) >= AdminLevel.Admin
 
-  if (user?.banned && !isAdmin) {
+  if (user?.banned && (await adminLevel(userId)) < AdminLevel.Admin) {
     await interaction.reply({
       content: '**You are banned** from using Tutla Assistance, therefore you cannot use this.',
       ephemeral: true,
@@ -158,7 +140,7 @@ export async function commandCheck(interaction: RepliableInteraction, meta: Comm
     return false
   }
 
-  if (!(await permissionCheck(interaction, meta, isAdmin))) return false
+  if (!(await permissionCheck(interaction, meta))) return false
 
   if (meta.premium && !(await premiumCheck(interaction))) return false
 

@@ -4,7 +4,9 @@ import { dashboardRow, inServer } from '@/bot/server/command'
 import { getConfig, type GreetingKind } from '@/bot/server/config'
 import { openEditor } from '@/bot/server/editor'
 import { sendGreeting } from '@/bot/server/greetings'
-import { DEFAULT_GREETING, POSTABLE, saveGreeting } from '@/bot/server/store'
+import { saveAutoRoles } from '@/bot/server/roles'
+import { DEFAULT_GREETING, saveGreeting } from '@/bot/server/store'
+import { POSTABLE } from '@/bot/server/input'
 import { field, infoEmbed } from '@/bot/utils/embeds'
 import { CommandError } from '@/bot/utils/http'
 import { textMessage } from '@/lib/message-spec'
@@ -47,7 +49,7 @@ export const data = new SlashCommandBuilder()
 
 export async function execute(interaction: ChatInputCommandInteraction) {
   await inServer(interaction, async (ctx, sub) => {
-    const { greetings } = await getConfig(ctx.guildId)
+    const { greetings, autoRoles } = await getConfig(ctx.guildId)
     if (sub === 'view') {
       const show = (k: GreetingKind) => (greetings[k]?.channelId ? `${greetings[k].enabled ? 'On' : 'Off'}, in <#${greetings[k].channelId}>` : 'Not set up')
       await ctx.editReply({
@@ -56,7 +58,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
             field('Welcome message', show('welcome')),
             field('Leave message', show('leave')),
             field('Direct message to new members', greetings.welcome?.dm ? 'On' : 'Off'),
-            field('Roles for new members', greetings.welcome?.roleIds.map((id) => `<@&${id}>`).join(' ') || 'None', false),
+            field('Roles for new members', autoRoles.roleIds.map((id) => `<@&${id}>`).join(' ') || 'None', false),
           ),
         ],
         components: [dashboardRow(ctx.guildId, 'greetings')],
@@ -65,9 +67,9 @@ export async function execute(interaction: ChatInputCommandInteraction) {
     }
     if (sub === 'role') {
       const role = ctx.options.getRole('role', true)
-      const now = greetings.welcome?.roleIds ?? []
+      const now = autoRoles.roleIds
       const had = now.includes(role.id)
-      await saveGreeting(ctx.guild, 'welcome', { roleIds: had ? now.filter((id) => id !== role.id) : [...now, role.id] })
+      await saveAutoRoles(ctx.guild, { roleIds: had ? now.filter((id) => id !== role.id) : [...now, role.id] })
       await ctx.editReply({ content: had ? `New members no longer get ${role}.` : `New members get ${role}.`, allowedMentions: { parse: [] } })
       return
     }
@@ -102,7 +104,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
         return
       case 'off':
         await saveGreeting(ctx.guild, k, picked === 'dm' ? { dm: null } : { enabled: false })
-        await ctx.editReply(picked === 'dm' ? 'New members no longer get a direct message.' : `The ${k} message is off.${k === 'welcome' && config?.roleIds.length ? ' Roles for new members are off with it.' : ''}`)
+        await ctx.editReply(picked === 'dm' ? 'New members no longer get a direct message.' : `The ${k} message is off.`)
     }
   })
 }

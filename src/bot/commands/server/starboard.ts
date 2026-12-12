@@ -3,7 +3,8 @@ import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/
 import { dashboardRow, inServer, pickedId, suggest } from '@/bot/server/command'
 import { getConfig } from '@/bot/server/config'
 import { openEditor } from '@/bot/server/editor'
-import { deleteStarboard, POSTABLE, saveStarboard } from '@/bot/server/store'
+import { deleteStarboard, saveStarboard } from '@/bot/server/store'
+import { POSTABLE } from '@/bot/server/input'
 import { field, infoEmbed } from '@/bot/utils/embeds'
 import { CommandError } from '@/bot/utils/http'
 

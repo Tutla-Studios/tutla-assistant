@@ -15,7 +15,8 @@ import {
 import { useReveal, useTypewriter, Reveal, CursorBlink } from '@tutla/design/animations'
 import { IconBot, IconChat, IconShield, IconSpark, IconTerminal, NamedIcon } from './icons'
 import type { CategoryEntry } from './commands/catalog'
-import { DISCORD, SiteFooter, SiteNavbar, inviteLinks, wrap } from './site'
+import { DISCORD, SiteFooter, SiteNavbar, inviteLinks } from './site'
+import { wrap } from './wrap'
 
 
 const heading: CSSProperties = {
@@ -156,7 +157,7 @@ export default function Home({ clientId, categories, highlights, commandCount, p
 
         {/* ── Features ── */}
         <Section id="features" eyebrow="What it does" title="Features">
-          <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
+          <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))' }}>
             {categories.map((c, i) => (
               <Reveal key={c.label} delay={stagger(i)}>
                 <FeatureCard icon={<NamedIcon name={c.icon} />} title={c.label} desc={c.description} />
@@ -167,11 +168,11 @@ export default function Home({ clientId, categories, highlights, commandCount, p
 
         {/* ── Command highlights ── */}
         <Section id="commands" eyebrow="Try these" title="Popular commands">
-          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }}>
             {highlights.map((h, i) => (
               <Reveal key={h.cmd} delay={stagger(i)}>
                 <Panel style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%' }}>
-                  <Code style={{ alignSelf: 'flex-start' }}>{h.cmd}</Code>
+                  <Code style={{ alignSelf: 'flex-start', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{h.cmd}</Code>
                   <p style={body}>{h.desc}{h.premium && ' 🔮'}</p>
                 </Panel>
               </Reveal>
@@ -184,7 +185,7 @@ export default function Home({ clientId, categories, highlights, commandCount, p
 
         {/* ── Add ── */}
         <Section id="add" eyebrow="Get it" title="Two ways to add it">
-          <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
+          <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))' }}>
             <Reveal>
               <Panel style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%' }}>
                 <SectionLabel>Use it anywhere</SectionLabel>

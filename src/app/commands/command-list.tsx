@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Badge, Button, CategoryBar, EmptyState, Eyebrow, Input, Panel } from '@tutla/design'
-import { SiteFooter, SiteNavbar, wrap } from '../site'
+import { SiteFooter, SiteNavbar } from '../site'
+import { wrap } from '../wrap'
 import { IconSearch, IconTerminal } from '../icons'
 import type { CommandEntry } from './catalog'
 

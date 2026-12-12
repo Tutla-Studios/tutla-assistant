@@ -79,8 +79,6 @@ model DiscordUser {
   lastDaily DateTime?
   premium   Boolean   @default(false)
   banned    Boolean   @default(false)
-  /// 0 user · 1 manage premium · 2 admin commands · 3 bot-ban users · 4 owner (logs, shell, edit)
-  adminLevel    Int       @default(0)
   /// Set when the user accepts the Terms of Service prompt.
   tosAcceptedAt DateTime?
   createdAt DateTime  @default(now())
@@ -149,8 +147,6 @@ model ServerGreeting {
   message   Json
   /// MessageSpec sent to the new member directly. Welcome only.
   dm        Json?
-  /// Roles given to new members. Welcome only.
-  roleIds   Json     @default("[]")
   bots      Boolean  @default(false)
   updatedAt DateTime @updatedAt
 
@@ -238,6 +234,294 @@ model StarredMessage {
   @@index([starboardId, count])
   @@index([messageId])
   @@map("starred_message")
+}
+
+/// Deletes messages by members. Moderators, admins and bots are left alone.
+model AutoDeleteRule {
+  id         Int      @id @default(autoincrement())
+  guildId    String
+  name       String
+  enabled    Boolean  @default(true)
+  /// Only in these channels. Empty means everywhere.
+  channelIds Json     @default("[]")
+  /// Filters. Any one that fits is enough; a rule without any deletes everything in its channels.
+  swears     Boolean  @default(false)
+  nonAscii   Boolean  @default(false)
+  words      Json     @default("[]")
+  /// Tutla Premium
+  regex      String?
+  /// Seconds to wait before deleting.
+  delay      Int      @default(0)
+  /// MessageSpec that tells the member why. Disappears by itself.
+  warning    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([guildId])
+  @@map("auto_delete_rule")
+}
+
+/// Messages that an auto delete rule with a delay will delete.
+model PendingDelete {
+  messageId String   @id
+  channelId String
+  dueAt     DateTime
+
+  @@index([dueAt])
+  @@map("pending_delete")
+}
+
+/// Removes accounts that look like spam as they join.
+model AutoBan {
+  guildId    String  @id
+  enabled    Boolean @default(false)
+  /// "ban", "kick" or "timeout"
+  action     String  @default("ban")
+  /// Signs. 0, false and empty mean a sign isn't looked at.
+  minAgeDays Int     @default(0)
+  noAvatar   Boolean @default(false)
+  randomName Boolean @default(false)
+  words      Json    @default("[]")
+  regex      String?
+  /// How many of the signs an account must have.
+  needed     Int     @default(2)
+  /// Where removed accounts are reported.
+  channelId  String?
+
+  @@map("auto_ban")
+}
+
+/// A message that is posted again and again.
+model AutoMessage {
+  id             Int      @id @default(autoincrement())
+  guildId        String
+  name           String
+  enabled        Boolean  @default(true)
+  channelId      String
+  message        Json
+  minutes        Int
+  /// Delete the previous one when posting the next.
+  replace        Boolean  @default(false)
+  /// Don't post again when nobody has written anything since.
+  skipQuiet      Boolean  @default(false)
+  nextAt         DateTime
+  lastMessageId  String?
+  createdAt      DateTime @default(now())
+
+  @@index([guildId])
+  @@index([enabled, nextAt])
+  @@map("auto_message")
+}
+
+/// Roles given to everyone who joins.
+model AutoRole {
+  guildId    String @id
+  roleIds    Json   @default("[]")
+  botRoleIds Json   @default("[]")
+
+  @@map("auto_role")
+}
+
+/// A message where members choose their own roles.
+model ReactionRole {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  name      String
+  channelId String
+  message   Json
+  /// "buttons", "dropdown" or "reactions"
+  style     String   @default("buttons")
+  /// "toggle", "single" (one at a time) or "keep" (can't be given back)
+  mode      String   @default("toggle")
+  /// { roleId, label, emoji, emojiKey }[]
+  options   Json
+  messageId String?
+  createdAt DateTime @default(now())
+
+  @@index([guildId])
+  @@map("reaction_role")
+}
+
+/// A form members can fill in.
+model Form {
+  id                  Int      @id @default(autoincrement())
+  guildId             String
+  name                String
+  enabled             Boolean  @default(true)
+  /// "modal" (a window in Discord) or "course" (question by question in direct messages)
+  style               String   @default("modal")
+  /// { label, type, required, choices }[]
+  questions           Json
+  /// Where what people fill in is posted.
+  submissionChannelId String
+  /// Can be accepted or rejected.
+  application         Boolean  @default(false)
+  /// Roles for accepted members.
+  roleIds             Json     @default("[]")
+  /// Roles that can accept and reject, besides whoever manages the server.
+  reviewerRoleIds     Json     @default("[]")
+  pingReviewers       Boolean  @default(false)
+  /// One of these is needed to fill it in. Empty means everyone can.
+  requiredRoleIds     Json     @default("[]")
+  /// Days before someone can fill it in again.
+  cooldownDays        Int      @default(0)
+  acceptMessage       Json
+  rejectMessage       Json
+  /// The message with the button that opens the form.
+  channelId           String?
+  message             Json
+  button              String
+  messageId           String?
+  createdAt           DateTime @default(now())
+
+  submissions FormSubmission[]
+  sessions    FormSession[]
+
+  @@index([guildId])
+  @@map("form")
+}
+
+/// A filled in form. Deleted 30 days after it was handled.
+model FormSubmission {
+  id           Int       @id @default(autoincrement())
+  formId       Int
+  form         Form      @relation(fields: [formId], references: [id], onDelete: Cascade)
+  guildId      String
+  userId       String
+  username     String
+  avatarUrl    String?
+  /// { question, answer }[]
+  answers      Json
+  /// "open", "accepted" or "rejected" for applications, "done" for other forms
+  status       String
+  reason       String?
+  reviewerName String?
+  channelId    String?
+  messageId    String?
+  createdAt    DateTime  @default(now())
+  handledAt    DateTime?
+
+  @@index([guildId, createdAt])
+  @@index([formId, userId])
+  @@index([handledAt])
+  @@map("form_submission")
+}
+
+/// Somebody who is still filling in a form.
+model FormSession {
+  userId    String
+  formId    Int
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  course    Boolean
+  step      Int      @default(0)
+  answers   Json     @default("[]")
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, formId])
+  @@map("form_session")
+}
+
+/// A message that opens tickets. The tickets themselves are only in Discord.
+model TicketPanel {
+  id                  Int      @id @default(autoincrement())
+  guildId             String
+  name                String
+  enabled             Boolean  @default(true)
+  channelId           String
+  message             Json
+  /// "dropdown" or "buttons"
+  style               String   @default("dropdown")
+  /// { label, description, emoji }[]
+  options             Json
+  /// "thread" or "channel"
+  kind                String   @default("thread")
+  /// Category for ticket channels.
+  categoryId          String?
+  staffRoleIds        Json     @default("[]")
+  pingStaff           Boolean  @default(true)
+  /// Ask what it's about before opening one.
+  askReason           Boolean  @default(false)
+  /// The first message in a ticket. Has the buttons that control it.
+  openMessage         Json
+  /// Tickets one member can have open at once.
+  limit               Int      @default(1)
+  transcriptChannelId String?
+  messageId           String?
+  createdAt           DateTime @default(now())
+
+  @@index([guildId])
+  @@map("ticket_panel")
+}
+
+model Giveaway {
+  id              Int       @id @default(autoincrement())
+  guildId         String
+  channelId       String
+  messageId       String?
+  prize           String
+  description     String    @default("")
+  winners         Int       @default(1)
+  hostId          String?
+  hostName        String
+  requiredRoleIds Json      @default("[]")
+  endsAt          DateTime
+  endedAt         DateTime?
+  winnerIds       Json      @default("[]")
+  createdAt       DateTime  @default(now())
+
+  entries GiveawayEntry[]
+
+  @@index([guildId])
+  @@index([endedAt, endsAt])
+  @@map("giveaway")
+}
+
+model GiveawayEntry {
+  giveawayId Int
+  giveaway   Giveaway @relation(fields: [giveawayId], references: [id], onDelete: Cascade)
+  userId     String
+
+  @@id([giveawayId, userId])
+  @@map("giveaway_entry")
+}
+
+/// How members of a server earn levels.
+model LevelConfig {
+  guildId         String  @id
+  enabled         Boolean @default(false)
+  /// XP for a message, picked at random between these.
+  minXp           Int     @default(15)
+  maxXp           Int     @default(25)
+  /// Seconds before a member's next message counts.
+  cooldown        Int     @default(60)
+  /// XP for each minute in a voice channel with others.
+  voiceXp         Int     @default(0)
+  /// "same" (where they wrote), "channel", "dm" or "off"
+  announce        String  @default("same")
+  channelId       String?
+  message         Json
+  /// { level, roleId }[]
+  rewards         Json    @default("[]")
+  /// Keep the roles of lower levels.
+  stack           Boolean @default(true)
+  ignoredChannels Json    @default("[]")
+  ignoredRoles    Json    @default("[]")
+  /// { roleId, percent }[]
+  boosts          Json    @default("[]")
+
+  @@map("level_config")
+}
+
+/// XP of a member in one server. Separate from the XP for using Tutla Assistant in discord_user.
+model MemberLevel {
+  guildId      String
+  userId       String
+  xp           Int    @default(0)
+  messages     Int    @default(0)
+  voiceMinutes Int    @default(0)
+
+  @@id([guildId, userId])
+  @@index([guildId, xp])
+  @@map("member_level")
 }
 
 /// Tutla accounts allowed to change a server's settings, besides its Discord admins.

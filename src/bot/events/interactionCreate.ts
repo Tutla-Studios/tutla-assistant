@@ -1,7 +1,12 @@
-import type { ChatInputCommandInteraction, Interaction, RepliableInteraction } from 'discord.js'
+import type { AnySelectMenuInteraction, ButtonInteraction, ChatInputCommandInteraction, Interaction, ModalSubmitInteraction, RepliableInteraction } from 'discord.js'
 import { commands, type Command } from '../commands'
 import { CommandCategory, commandMeta } from '../commands/types'
 import { logModCommand } from '../logging/handlers'
+import { onFormComponent } from '../server/forms'
+import { onGiveawayButton } from '../server/giveaways'
+import { onRoleComponent } from '../server/roles'
+import { onTicketComponent } from '../server/tickets'
+import { SettingError } from '../settings/builder'
 import { commandCheck } from '../utils/checks'
 import { CommandError } from '../utils/http'
 
@@ -30,6 +35,14 @@ function subcommandPath({ options }: ChatInputCommandInteraction): string | null
   return [options.getSubcommandGroup(false), options.getSubcommand(false)].filter(Boolean).join(' ') || null
 }
 
+/** Messages set up on the dashboard. Their custom IDs start with one of these instead of a command's name. */
+const FEATURES: Record<string, (i: ButtonInteraction | AnySelectMenuInteraction | ModalSubmitInteraction) => Promise<unknown>> = {
+  form: onFormComponent,
+  ticket: onTicketComponent,
+  roles: async (i) => void (i.isModalSubmit() || (await onRoleComponent(i))),
+  giveaway: async (i) => void (i.isButton() && (await onGiveawayButton(i))),
+}
+
 export async function execute(interaction: Interaction) {
   if (interaction.isAutocomplete()) {
     // Autocomplete has no error reply: no suggestions is the best that can be shown.
@@ -40,13 +53,18 @@ export async function execute(interaction: Interaction) {
   }
   if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
     // "<command name>:…". Anything else belongs to a collector that is still waiting for it.
-    const command = interaction.customId.includes(':') ? commands.get(interaction.customId.split(':')[0]) : undefined
+    const prefix = interaction.customId.split(':')[0]
+    if (Object.hasOwn(FEATURES, prefix) && interaction.customId.includes(':')) {
+      await runSafely(interaction, `${prefix} component`, async () => void (await FEATURES[prefix](interaction)))
+      return
+    }
+    const command = interaction.customId.includes(':') ? commands.get(prefix) : undefined
     const run =
       interaction.isButton() ? command?.button && (() => command.button!(interaction))
       : interaction.isModalSubmit() ? command?.modal && (() => command.modal!(interaction))
       : interaction.isAnySelectMenu() ? command?.select && (() => command.select!(interaction))
       : undefined
-    if (command && run) await runSafely(interaction, command, run)
+    if (command && run) await runSafely(interaction, `/${command.data.name}`, run)
     return
   }
   if (!interaction.isChatInputCommand()) return
@@ -54,7 +72,7 @@ export async function execute(interaction: Interaction) {
   const command = commands.get(interaction.commandName)
   if (!command) return
 
-  await runSafely(interaction, command, async () => {
+  await runSafely(interaction, `/${command.data.name}`, async () => {
     const meta = commandMeta(command, subcommandPath(interaction))
     if (!command.skipChecks && !(await commandCheck(interaction, meta))) return
     if (await onCooldown(interaction, command)) return
@@ -68,14 +86,14 @@ export async function execute(interaction: Interaction) {
 /** Run a handler, and answer with its error if it fails. */
 async function runSafely(
   interaction: RepliableInteraction,
-  command: Command,
+  name: string,
   run: () => Promise<void>,
 ) {
   try {
     await run()
   } catch (err) {
-    const userFacing = err instanceof CommandError
-    if (!userFacing) console.error(`Error executing command /${command.data.name}:`, err)
+    const userFacing = err instanceof CommandError || err instanceof SettingError
+    if (!userFacing) console.error(`Error executing ${name}:`, err)
     const reply = { content: userFacing ? err.message : 'Oops! Something went wrong.', ephemeral: true }
     if (interaction.replied || interaction.deferred) {
       await interaction.followUp(reply).catch(() => null)

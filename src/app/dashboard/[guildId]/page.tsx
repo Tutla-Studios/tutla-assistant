@@ -5,8 +5,13 @@ import { requireViewer } from '@/lib/viewer'
 import { botGuild, getSettings, listTeam, serverAccess } from '@/lib/servers'
 import { serverSettings } from '@/bot/settings'
 import { getConfig } from '@/bot/server/config'
+import { listSubmissions } from '@/bot/server/forms'
+import { listGiveaways } from '@/bot/server/giveaways'
+import { leaderboard } from '@/bot/server/levels'
+import { hasPremium } from '@/lib/premium'
 import { serverValues } from '@/bot/server/messages'
-import { DEFAULT_ENTRY, DEFAULT_GREETING, DEFAULT_STARBOARD, listEmbeds, POSTABLE } from '@/bot/server/store'
+import { DEFAULT_ENTRY, DEFAULT_GREETING, DEFAULT_STARBOARD, listEmbeds } from '@/bot/server/store'
+import { POSTABLE } from '@/bot/server/input'
 import { Shell } from '../../shell'
 import ServerPanel from './server-panel'
 
@@ -23,6 +28,9 @@ function choices(guild: Guild) {
       .filter((c) => (POSTABLE as readonly ChannelType[]).includes(c.type) && me && c.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks]))
       .map(option),
     allChannels: channels.map(option),
+    categories: channels.filter((c) => c.type === ChannelType.GuildCategory).map((c) => ({ value: c.id, label: c.name })),
+    // For who may do something, which also works for roles the bot can't give.
+    allRoles: [...guild.roles.cache.values()].filter((r) => r.id !== guild.id && !r.managed).sort((a, b) => b.position - a.position).map((r) => ({ value: r.id, label: `@${r.name}` })),
     roles: [...guild.roles.cache.values()]
       .filter((r) => r.id !== guild.id && !r.managed && r.editable)
       .sort((a, b) => b.position - a.position)
@@ -41,7 +49,9 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
   const access = guild && (await serverAccess(guild, viewer))
   if (!guild || !access) notFound()
 
-  const [values, team, config, embeds] = await Promise.all([getSettings(guildId), listTeam(guildId), getConfig(guildId), listEmbeds(guildId)])
+  const [values, team, config, embeds, submissions, giveaways, levels, premium] = await Promise.all([
+    getSettings(guildId), listTeam(guildId), getConfig(guildId), listEmbeds(guildId), listSubmissions(guild), listGiveaways(guild), leaderboard(guild, 0, 25), hasPremium(viewer),
+  ])
   return (
     <Shell>
       <ServerPanel
@@ -70,6 +80,12 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
           ...choices(guild),
           config,
           embeds,
+          submissions,
+          giveaways,
+          leaderboard: levels,
+          premium,
+          admin: access === 'admin',
+          viewerDiscordId: viewer.discord?.id ?? null,
           defaults: { greetings: DEFAULT_GREETING, starboards: DEFAULT_STARBOARD, entry: DEFAULT_ENTRY },
           // Mentions and timestamps only become readable in Discord.
           values: Object.fromEntries(Object.entries(serverValues(guild)).filter(([, v]) => v && !v.startsWith('<'))),

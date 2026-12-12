@@ -1,14 +1,21 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Avatar, Badge, Breadcrumbs, Button, Checkbox, EmptyState, Input, Note, PageHeader, Panel, Select, StatCard } from '@tutla/design'
 import type { SettingField, SettingValue } from '@/bot/settings/builder'
 import type { TeamMember } from '@/lib/servers'
-import { IconChat, IconEmbed, IconInfo, IconLog, IconSettings, IconStar, IconUserPlus, IconUsers } from '../../icons'
+import { IconBan, IconChat, IconClock, IconEmbed, IconForm, IconGift, IconInbox, IconInfo, IconLevel, IconLog, IconPointer, IconSettings, IconStar, IconTag, IconTicket, IconTrash, IconUserPlus, IconUsers } from '../../icons'
+import { SideNav } from '../../side-nav'
 import { inviteLinks } from '../../site'
 import { addMember, removeMember, updateSetting } from '../actions'
 import { ServerIcon } from '../server-icon'
 import { Autoresponder, Embeds, Greetings, Logging, Starboards, type FeatureProps } from './features'
+import { Forms, Submissions } from './forms'
+import { Giveaways } from './giveaways'
+import { Levels } from './levels'
+import { AutoBan, AutoDelete, AutoMessages } from './moderation'
+import { AutoRoles, ReactionRoles } from './roles'
+import { Tickets } from './tickets'
 import { row, text, title, useAction } from './ui'
 
 interface Props {
@@ -108,7 +115,7 @@ function Team({ serverId, team, canEdit, viewerId }: { serverId: string; team: T
               value={username}
               disabled={pending}
               onChange={(e) => setUsername(e.target.value)}
-              style={{ flex: '1 1 220px' }}
+              style={{ flex: '1 1 220px', minWidth: 0 }}
             />
             <Button type="submit" size="sm" disabled={pending || !username.trim()}>{pending ? 'Working…' : 'Add to team'}</Button>
           </form>
@@ -123,7 +130,7 @@ function Team({ serverId, team, canEdit, viewerId }: { serverId: string; team: T
             <Avatar name={m.name} src={m.avatarUrl} size={36} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ ...title, fontSize: '0.86rem', overflowWrap: 'anywhere' }}>{m.name}</div>
-              <div style={{ ...text, fontSize: '0.74rem' }}>@{m.username}{m.id === viewerId && ' (you)'}</div>
+              <div style={{ ...text, fontSize: '0.74rem', overflowWrap: 'anywhere' }}>@{m.username}{m.id === viewerId && ' (you)'}</div>
             </div>
             {canEdit && (
               <Button size="sm" variant="danger" disabled={pending} onClick={() => run(() => removeMember(serverId, m.id))}>
@@ -154,48 +161,33 @@ const SECTIONS = [
       { id: 'starboards', label: 'Starboards', Icon: IconStar },
       { id: 'autoresponder', label: 'Autoresponder', Icon: IconChat },
       { id: 'embeds', label: 'Embeds', Icon: IconEmbed },
+      { id: 'reactionroles', label: 'Reaction roles', Icon: IconPointer },
+      { id: 'giveaways', label: 'Giveaways', Icon: IconGift },
+      { id: 'levels', label: 'Levels', Icon: IconLevel },
     ],
+  },
+  {
+    title: 'Moderation',
+    items: [
+      { id: 'autodelete', label: 'Auto delete', Icon: IconTrash },
+      { id: 'autoban', label: 'Autoban', Icon: IconBan },
+      { id: 'automessages', label: 'Auto messages', Icon: IconClock },
+      { id: 'autoroles', label: 'Autoroles', Icon: IconTag },
+    ],
+  },
+  {
+    title: 'Forms',
+    items: [
+      { id: 'forms', label: 'All forms', Icon: IconForm },
+      { id: 'submissions', label: 'Submissions', Icon: IconInbox },
+    ],
+  },
+  {
+    title: 'Tickets',
+    items: [{ id: 'tickets', label: 'Ticket panels', Icon: IconTicket }],
   },
 ]
 const TABS = SECTIONS.flatMap((s) => s.items)
-
-/** The design system's sidebar, with more than one section. Links, so a page can be opened in a new tab. */
-function PanelNav({ active, counts, onOpen }: { active: string; counts: Record<string, number>; onOpen: (id: string) => void }) {
-  const ref = useRef<HTMLElement>(null)
-  // On a phone it's a bar that scrolls sideways: bring the open page into view.
-  useEffect(() => {
-    const nav = ref.current
-    const item = nav?.querySelector<HTMLElement>('[aria-current]')
-    if (nav && item) nav.scrollLeft += item.getBoundingClientRect().left - nav.getBoundingClientRect().left - (nav.clientWidth - item.offsetWidth) / 2
-  }, [active])
-  return (
-    <aside ref={ref} className="tutla-sidebar server-nav">
-      {SECTIONS.map(({ title, items }) => (
-        <div key={title}>
-          <div className="tutla-sidebar-title">{title}</div>
-          <nav aria-label={title}>
-            {items.map(({ id, label, Icon }) => (
-              <a
-                key={id}
-                href={`?tab=${id}`}
-                aria-current={id === active ? 'page' : undefined}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-                  e.preventDefault()
-                  onOpen(id)
-                }}
-              >
-                <Icon width={16} height={16} style={{ flexShrink: 0 }} />
-                {label}
-                {counts[id] > 0 && <span className="server-nav-count">{counts[id]}</span>}
-              </a>
-            ))}
-          </nav>
-        </div>
-      ))}
-    </aside>
-  )
-}
 
 const date = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
@@ -210,6 +202,14 @@ export default function ServerPanel({ server, details, dates, fields, values, te
     starboards: features.config.starboards.length,
     autoresponder: features.config.autoResponses.length,
     embeds: features.embeds.length,
+    reactionroles: features.config.reactionRoles.length,
+    giveaways: features.giveaways.filter((g) => !g.endedAt).length,
+    autodelete: features.config.autoDelete.length,
+    automessages: features.config.autoMessages.length,
+    autoroles: features.config.autoRoles.roleIds.length + features.config.autoRoles.botRoleIds.length,
+    forms: features.config.forms.length,
+    submissions: features.submissions.filter((s) => s.status === 'open').length,
+    tickets: features.config.ticketPanels.length,
   }
   const props: FeatureProps = { ...features, serverId: server.id }
   const { inviteServer } = inviteLinks(clientId)
@@ -235,7 +235,7 @@ export default function ServerPanel({ server, details, dates, fields, values, te
       )}
 
       <div className="tutla-sidebar-layout server-layout">
-        <PanelNav active={tab} counts={counts} onOpen={openTab} />
+        <SideNav sections={SECTIONS} active={tab} counts={counts} onOpen={openTab} />
         <div>
           {tab === 'settings' && (
             <div style={{ display: 'grid', gap: 14, alignItems: 'start', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 380px), 1fr))' }}>
@@ -247,6 +247,16 @@ export default function ServerPanel({ server, details, dates, fields, values, te
           {tab === 'starboards' && <Starboards {...props} />}
           {tab === 'autoresponder' && <Autoresponder {...props} />}
           {tab === 'embeds' && <Embeds {...props} />}
+          {tab === 'reactionroles' && <ReactionRoles {...props} />}
+          {tab === 'giveaways' && <Giveaways {...props} />}
+          {tab === 'levels' && <Levels {...props} />}
+          {tab === 'autodelete' && <AutoDelete {...props} />}
+          {tab === 'autoban' && <AutoBan {...props} />}
+          {tab === 'automessages' && <AutoMessages {...props} />}
+          {tab === 'autoroles' && <AutoRoles {...props} />}
+          {tab === 'forms' && <Forms {...props} />}
+          {tab === 'submissions' && <Submissions {...props} />}
+          {tab === 'tickets' && <Tickets {...props} />}
           {tab === 'team' && <Team serverId={server.id} team={team} canEdit={canEditTeam} viewerId={viewerId} />}
           {tab === 'details' && (
             <>

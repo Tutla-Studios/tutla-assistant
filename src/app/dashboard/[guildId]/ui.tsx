@@ -34,7 +34,7 @@ export function useAction() {
 export function Status({ result, done = 'Saved' }: { result: ActionResult | null; done?: ReactNode }) {
   return (
     <span role="status" style={{ ...text, color: result?.ok ? 'var(--state-success-text)' : 'var(--state-error-text)', overflowWrap: 'anywhere' }}>
-      {result && (result.ok ? done : result.error)}
+      {result && (result.ok ? (result.note ?? done) : result.error)}
     </span>
   )
 }

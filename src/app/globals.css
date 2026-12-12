@@ -8,9 +8,37 @@
 .tutla-sidebar.server-nav {
   position: sticky; top: 90px; display: flex; flex-direction: column; gap: 20px; padding: 18px 10px;
   border: 1px solid var(--border-1); border-radius: var(--radius-lg);
+  /* Longer than some screens, so it scrolls by itself. */
+  max-height: calc(100vh - 110px); overflow-y: auto; scrollbar-width: thin;
 }
 .server-nav-count { margin-left: auto; padding: 1px 6px; border-radius: var(--radius-pill); border: 1px solid var(--border-1); font-size: 0.62rem; color: var(--text-muted); }
 @media (max-width: 767px) {
   .tutla-sidebar-layout.server-layout { align-items: stretch; }
-  .tutla-sidebar.server-nav { position: static; flex-direction: row; gap: 4px; padding: 8px; }
+  .tutla-sidebar.server-nav { position: static; flex-direction: row; gap: 4px; padding: 8px; max-height: none; }
+}
+
+/* ── Small screens ─────────────────────────────────────────────
+   Components of the design system have inline styles, so changing one here needs !important. */
+
+/* The links of the navbar don't fit on a tablet: the menu button only comes below 768px. */
+@media (min-width: 768px) and (max-width: 940px) {
+  .site-nav > div { gap: 14px !important; }
+  .site-nav .tutla-nav-lnk { padding: 10px 7px !important; letter-spacing: 0.06em !important; }
+}
+
+@media (max-width: 767px) {
+  /* Safari on an iPhone zooms in when you tap a field with smaller text, and doesn't zoom back out. */
+  input:not([type='checkbox'], [type='radio'], [type='color']), select, textarea { font-size: 16px !important; }
+  /* Big enough for a thumb. */
+  main button { min-height: 36px; }
+  main summary { padding-block: 8px; }
+}
+
+@media (max-width: 420px) {
+  html:root { --container-pad: 18px; }
+  .site-nav > div { gap: 10px !important; }
+}
+@media (max-width: 340px) {
+  /* ".assistant" in the navbar, to leave room for the buttons. */
+  .site-nav > div:first-child > a:first-child > span + span { display: none; }
 }

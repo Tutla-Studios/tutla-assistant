@@ -46,7 +46,7 @@ export const CATEGORIES: Record<CommandCategory, CategoryInfo> = {
   [CommandCategory.AI]: { label: 'AI', icon: 'spark', description: 'Chat responses, image generation and an AI-text detector.' },
   [CommandCategory.Economy]: { label: 'Economy', icon: 'coin', description: 'Coins, XP, daily rewards, paying and robbing other users, and leaderboards.' },
   [CommandCategory.Games]: { label: 'Games', icon: 'gamepad', description: 'Tic-tac-toe, connect 4, trivia, infinite rock-paper-scissors and InfiniteCraft.' },
-  [CommandCategory.Server]: { label: 'Server management', icon: 'shield', description: 'Moderation, channels, emojis, and the settings of Tutla Assistant in your server.' },
+  [CommandCategory.Server]: { label: 'Server management', icon: 'shield', description: 'Moderation, levels, giveaways, channels, emojis, and the settings of Tutla Assistant in your server.' },
   [CommandCategory.Music]: { label: 'Music', icon: 'music', description: 'Search YouTube or Spotify and stream straight into a voice channel, with a queue.' },
   [CommandCategory.Info]: { label: 'Info & social', icon: 'globe', description: 'YouTube, Instagram and Modrinth lookups, word definitions, user and server info.' },
   [CommandCategory.Computing]: { label: 'Computing', icon: 'terminal', description: 'A calculator, code runner, QR codes, GitHub repos, whois and web search.' },

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { SiteFooter, SiteNavbar, wrap } from './site'
+import { SiteFooter, SiteNavbar } from './site'
+import { wrap } from './wrap'
 
 export const text: CSSProperties = { color: 'var(--text-body)', fontSize: '0.84rem', lineHeight: 1.7, margin: 0 }
 

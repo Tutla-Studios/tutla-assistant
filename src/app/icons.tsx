@@ -40,6 +40,17 @@ export const IconUserPlus = (p: P) => <svg {...base(p)}><circle cx="9" cy="8" r=
 export const IconStar = (p: P) => <svg {...base(p)}><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z" /></svg>
 export const IconEmbed = (p: P) => <svg {...base(p)}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 8v8M11 9h6M11 13h4" /></svg>
 
+export const IconPointer = (p: P) => <svg {...base(p)}><path d="m5 4 6.5 16 2.3-6.7L20.5 11Z" /></svg>
+export const IconGift = (p: P) => <svg {...base(p)}><rect x="3" y="8" width="18" height="5" rx="1" /><path d="M5 13v8h14v-8M12 8v13M12 8C9 8 7 7 7 5a2 2 0 0 1 4-.5L12 8l1-3.5A2 2 0 0 1 17 5c0 2-2 3-5 3" /></svg>
+export const IconLevel = (p: P) => <svg {...base(p)}><path d="M4 20v-5M10 20v-9M16 20V8M21 4l-3-1-3 3" /></svg>
+export const IconTrash = (p: P) => <svg {...base(p)}><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6" /></svg>
+export const IconBan = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="m5.6 5.6 12.8 12.8" /></svg>
+export const IconClock = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+export const IconTag = (p: P) => <svg {...base(p)}><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z" /><path d="M8 8h.01" /></svg>
+export const IconForm = (p: P) => <svg {...base(p)}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 10l1 1 2-2M9 16l1 1 2-2M14 10h2M14 16h2" /></svg>
+export const IconInbox = (p: P) => <svg {...base(p)}><path d="M3 13h5l2 3h4l2-3h5M3 13l3-8h12l3 8v6H3Z" /></svg>
+export const IconTicket = (p: P) => <svg {...base(p)}><path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6ZM14 6v3M14 11v2M14 15v3" /></svg>
+
 /** Icons the command registry can name for a category. */
 const BY_NAME: Record<string, (p: P) => React.JSX.Element> = {
   terminal: IconTerminal,
