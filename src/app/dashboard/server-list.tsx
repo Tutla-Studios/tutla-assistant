@@ -10,7 +10,8 @@ import { ServerIcon } from './server-icon'
 
 interface Props {
   viewer: { name: string; username: string; avatarUrl: string | null; discord: { username: string | null } | null }
-  profile: { coins: number; xp: number; premium: boolean } | null
+  profile: { coins: number; xp: number } | null
+  premium: boolean
   list: List
   clientId: string
   accountUrl: string
@@ -51,7 +52,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
   )
 }
 
-export default function ServerList({ viewer, profile, list, clientId, accountUrl }: Props) {
+export default function ServerList({ viewer, profile, premium, list, clientId, accountUrl }: Props) {
   const [query, setQuery] = useState('')
   const [pending, start] = useTransition()
   const { inviteServer } = inviteLinks(clientId)
@@ -112,7 +113,7 @@ export default function ServerList({ viewer, profile, list, clientId, accountUrl
         <StatCard label="servers you can manage" value={manageable} />
         <StatCard label="coins" value={(profile?.coins ?? 0).toLocaleString('en')} />
         <StatCard label="XP" value={(profile?.xp ?? 0).toLocaleString('en')} />
-        <StatCard label="plan" value={profile?.premium ? 'Premium' : 'Free'} />
+        <StatCard label="plan" value={premium ? 'Tutla Premium' : 'Free'} />
       </div>
 
       <Input

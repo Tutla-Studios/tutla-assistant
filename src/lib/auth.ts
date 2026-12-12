@@ -57,10 +57,7 @@ export const auth = betterAuth({
               email: user.email,
               image: user.avatarUrl,
               emailVerified: user.emailVerified ?? false,
-              username: user.username,
-              permissionLevel: user.permissionLevel,
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            } as any
+            }
           },
         },
       ],

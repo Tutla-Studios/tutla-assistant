@@ -13,6 +13,7 @@ import {
 import * as cheerio from 'cheerio'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { isPremium } from '@/bot/utils/checks'
+import { premiumUrl } from '@/lib/urls'
 import { BROWSER_UA, CommandError, fetchText } from '@/bot/utils/http'
 import { audioUrl, videoUrl, youtubeId, ytApi, ytDownloadInfo } from '@/bot/utils/youtube'
 
@@ -82,7 +83,7 @@ async function handleButton(i: ButtonInteraction, id: string) {
   }
 
   if (!(await isPremium(i.user.id))) {
-    await i.reply({ content: "You're not a premium user!", ephemeral: true })
+    await i.reply({ content: `Downloading needs [Tutla Premium](<${premiumUrl()}>).`, ephemeral: true })
     return
   }
   await i.reply({ content: 'Downloading...', ephemeral: true })

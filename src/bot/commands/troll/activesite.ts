@@ -16,6 +16,6 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   const user = ctx.options.getUser('user', true)
   await ctx.reply({ content: 'Finding more about user 🔍...', ephemeral: true })
   const name = user.globalName ?? user.username
-  const site = (await isPremium(user.id)) ? 'x.com (good boi)' : 'the p hub (100% real data) :skull:'
+  const site = (await isPremium(user.id).catch(() => false)) ? 'x.com (good boi)' : 'the p hub (100% real data) :skull:'
   await ctx.followUp({ content: `Most active site ${name} is on: || ${site} ||`, flags: MessageFlags.SuppressNotifications })
 }

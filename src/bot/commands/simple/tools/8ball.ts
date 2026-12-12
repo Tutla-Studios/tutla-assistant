@@ -4,7 +4,7 @@ import {
 } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
-export const scope = CommandScope.User
+export const scope = CommandScope.All
 export const category = CommandCategory.Tools
 export const help = 'Ask a question and get a questionable answer.'
 

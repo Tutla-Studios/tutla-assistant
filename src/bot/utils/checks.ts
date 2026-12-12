@@ -6,9 +6,9 @@ import {
   type ChatInputCommandInteraction,
 } from 'discord.js'
 import { prisma } from '@/lib/prisma'
-import { AccountUnavailableError, accountForDiscord } from '@/lib/account'
+import { AccountUnavailableError, accountForDiscord, type LinkedAccount } from '@/lib/account'
 import { permissionLabel, type CommandMeta } from '@/bot/commands/types'
-import { siteUrl } from '@/lib/urls'
+import { premiumUrl, siteUrl } from '@/lib/urls'
 import { CommandError } from './http'
 
 export const TOS_URL = 'https://tutla.net/legal'
@@ -32,13 +32,27 @@ export async function getAdminLevel(userId: string): Promise<number> {
   return user?.adminLevel ?? AdminLevel.User
 }
 
-/** Returns true if the user has premium access (DiscordUser.premium, or admin level 2+). */
+/** The user's connected Tutla account, or null. Tells the user to try again when it can't be known. */
+async function linkedAccount(userId: string): Promise<LinkedAccount | null> {
+  try {
+    return await accountForDiscord(userId)
+  } catch (err) {
+    if (!(err instanceof AccountUnavailableError)) throw err
+    throw new CommandError("Couldn't check your Tutla account right now. Try again in a minute.")
+  }
+}
+
+/**
+ * True if the user has premium: their connected Tutla account has Tutla Premium, they were given it
+ * with /panel premium, or they are admin level 2+.
+ */
 export async function isPremium(userId: string): Promise<boolean> {
   const user = await prisma.discordUser.findUnique({
     where: { id: userId },
     select: { premium: true, adminLevel: true },
   })
-  return !!user?.premium || (user?.adminLevel ?? 0) >= AdminLevel.Admin
+  if (user?.premium || (user?.adminLevel ?? 0) >= AdminLevel.Admin) return true
+  return ((await linkedAccount(userId))?.premiumTier ?? 0) > 0
 }
 
 /** Ask the user to accept the Terms of Service. Resolves true once accepted. */
@@ -87,15 +101,27 @@ export function buildConnectRow(discordId: string) {
 
 /** True if the user has connected a Tutla account. Otherwise asks them to, and returns false. */
 async function accountCheck(interaction: ChatInputCommandInteraction): Promise<boolean> {
-  try {
-    if (await accountForDiscord(interaction.user.id)) return true
-  } catch (err) {
-    if (!(err instanceof AccountUnavailableError)) throw err
-    throw new CommandError("Couldn't check your Tutla account right now. Try again in a minute.")
-  }
+  if (await linkedAccount(interaction.user.id)) return true
   await interaction.reply({
     content: 'This command needs a Tutla account. Connect yours, then run the command again.',
     components: [buildConnectRow(interaction.user.id)],
+    ephemeral: true,
+  })
+  return false
+}
+
+/** True if the user has premium. Otherwise tells them how to get it, and returns false. */
+async function premiumCheck(interaction: ChatInputCommandInteraction): Promise<boolean> {
+  const userId = interaction.user.id
+  if (await isPremium(userId)) return true
+  const connected = await linkedAccount(userId)
+  const row = connected ? new ActionRowBuilder<ButtonBuilder>() : buildConnectRow(userId)
+  row.addComponents(new ButtonBuilder().setLabel('Get Tutla Premium').setStyle(ButtonStyle.Link).setURL(premiumUrl()))
+  await interaction.reply({
+    content: connected
+      ? '🔮 This command needs **Tutla Premium**.'
+      : '🔮 This command needs **Tutla Premium**. If you already have it, connect your Tutla account.',
+    components: [row],
     ephemeral: true,
   })
   return false
@@ -134,10 +160,7 @@ export async function commandCheck(interaction: ChatInputCommandInteraction, met
 
   if (!(await permissionCheck(interaction, meta, isAdmin))) return false
 
-  if (meta.premium && !user?.premium && !isAdmin) {
-    await interaction.reply({ content: '🔮 This command is for **premium** users only.', ephemeral: true })
-    return false
-  }
+  if (meta.premium && !(await premiumCheck(interaction))) return false
 
   if (!user?.tosAcceptedAt) {
     // The prompt uses up this interaction's reply, so the user re-runs the command after accepting.

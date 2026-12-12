@@ -21,6 +21,7 @@ export default async function Page() {
       <ServerList
         viewer={{ name: viewer.name, username: viewer.username, avatarUrl: viewer.avatarUrl, discord: viewer.discord }}
         profile={profile}
+        premium={viewer.premiumTier > 0 || !!profile?.premium}
         list={list}
         clientId={process.env.DISCORD_CLIENT_ID ?? ''}
         accountUrl={accountUrl()}

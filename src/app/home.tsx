@@ -17,7 +17,6 @@ import { IconBot, IconChat, IconShield, IconSpark, IconTerminal, NamedIcon } fro
 import type { CategoryEntry } from './commands/catalog'
 import { DISCORD, SiteFooter, SiteNavbar, inviteLinks, wrap } from './site'
 
-const PREMIUM = 'https://tutla.net/shop/discord/tutla-assistance-premium/'
 
 const heading: CSSProperties = {
   fontFamily: 'var(--font-mono)',
@@ -57,7 +56,7 @@ const FAQ = [
     id: 'free',
     title: 'Is it free?',
     content:
-      'Yes — almost every command is free. A handful of commands marked 🔮 need Premium. Tutla Assistant is also free & open source.',
+      'Yes — almost every command is free. A handful of commands marked 🔮 need Tutla Premium. Tutla Assistant is also free & open source.',
   },
   {
     id: 'anywhere',
@@ -74,7 +73,7 @@ const FAQ = [
     id: 'account',
     title: 'Why do some commands ask for a Tutla account?',
     content:
-      'Commands that hold something of yours, like coins or Premium, need one. Run /connect once to link your Discord account. The same account opens the server dashboard on this site.',
+      'Commands that hold something of yours, like coins or Tutla Premium, need one. Run /connect once to link your Discord account. The same account opens the server dashboard on this site.',
   },
   {
     id: 'help',
@@ -89,9 +88,10 @@ export interface HomeProps {
   highlights: { cmd: string; desc: string; premium: boolean }[]
   commandCount: number
   premiumCommands: string[]
+  premiumUrl: string
 }
 
-export default function Home({ clientId, categories, highlights, commandCount, premiumCommands }: HomeProps) {
+export default function Home({ clientId, categories, highlights, commandCount, premiumCommands, premiumUrl }: HomeProps) {
   useReveal()
   const typed = useTypewriter(categories.slice(0, 7).map((c) => `${c.label}.`))
 
@@ -217,9 +217,9 @@ export default function Home({ clientId, categories, highlights, commandCount, p
           <Reveal>
             <CTABanner
               icon={<IconSpark />}
-              title="Unlock 🔮 Premium"
+              title="Unlock 🔮 with Tutla Premium"
               desc={`${premiumCommands.map((c) => `/${c}`).join(', ')}, and bigger daily rewards.`}
-              action={<Button variant="accent" href={PREMIUM}>Get Premium</Button>}
+              action={<Button variant="accent" href={premiumUrl}>Get Tutla Premium</Button>}
             />
           </Reveal>
         </section>

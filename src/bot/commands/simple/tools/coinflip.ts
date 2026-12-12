@@ -2,7 +2,7 @@ import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.j
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { addCoins, hasCoins } from '@/bot/utils/economy'
 
-export const scope = CommandScope.User
+export const scope = CommandScope.All
 export const category = CommandCategory.Tools
 export const help = 'Flips a coin. Bet coins on it and a win pays double your bet.'
 

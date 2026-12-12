@@ -1,13 +1,14 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
+import { isPremium } from '@/bot/utils/checks'
 import { getAccount } from '@/bot/utils/economy'
 import { randInt } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
 export const category = CommandCategory.Economy
 export const help =
-  'Claims free coins and XP every 12 hours. Premium users get a bonus, and there is a 0.01% jackpot.'
+  'Claims free coins and XP every 12 hours. Tutla Premium gives a bonus, and there is a 0.01% jackpot.'
 export const example = '/daily'
 export const account = true
 export const cooldown = 60
@@ -33,7 +34,8 @@ export async function execute(ctx: ChatInputCommandInteraction) {
 
   let xp = 20 + randInt(1, 2000)
   let coins = 100 + randInt(1, 1000)
-  if (account.premium) {
+  const premium = await isPremium(ctx.user.id)
+  if (premium) {
     xp += 1500
     coins += 2000
   }
@@ -45,7 +47,7 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   })
 
   let msg = `> **Your daily:**\n> XP: ${xp}\n> Coins: ${coins}`
-  if (account.premium) msg += '\n> Bonus: 1500 XP & 2000 coins for premium'
+  if (premium) msg += '\n> Bonus: 1500 XP & 2000 coins for Tutla Premium'
   if (jackpot) msg += '\n:peach: **BY RARE LUCK (0.01% chance) YOU GOT +99999 COINS** :peach:'
   await ctx.reply(msg)
 }

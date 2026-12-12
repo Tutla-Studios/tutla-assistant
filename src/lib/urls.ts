@@ -9,3 +9,6 @@ export const accountUrl = () => (process.env.TUTLA_ACCOUNT_URL || 'https://accou
 /** Starts connecting a Discord account, then comes back to /connect. */
 export const connectDiscordUrl = () =>
   `${accountUrl()}/api/connections/connect/discord?returnTo=${encodeURIComponent(`${siteUrl()}/connect`)}`
+
+/** Where Tutla Premium is sold. */
+export const premiumUrl = () => `${accountUrl()}/dashboard/premium`

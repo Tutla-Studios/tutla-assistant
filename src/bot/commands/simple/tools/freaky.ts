@@ -1,7 +1,7 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
-export const scope = CommandScope.User
+export const scope = CommandScope.All
 export const category = CommandCategory.Tools
 export const help = 'Rewrites your text in 𝓯𝓻𝓮𝓪𝓴𝔂 script letters.'
 

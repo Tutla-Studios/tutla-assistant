@@ -10,11 +10,11 @@ export const metadata: Metadata = { title: 'Sign in · Tutla Assistant' }
 
 async function signIn(form: FormData) {
   'use server'
-  const { url } = await auth.api.signInWithOAuth2({
-    body: { providerId: 'tutla', callbackURL: safeNext(form.get('next')), errorCallbackURL: '/login' },
+  const { url } = await auth.api.signInSocial({
+    body: { provider: 'tutla', callbackURL: safeNext(form.get('next')), errorCallbackURL: '/login' },
     headers: await headers(),
   })
-  redirect(url)
+  redirect(url ?? '/login?error=unavailable')
 }
 
 export default async function Page({ searchParams }: PageProps<'/login'>) {

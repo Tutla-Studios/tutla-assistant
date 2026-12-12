@@ -8,8 +8,8 @@ import { FONTS } from '@/bot/utils/images'
 export const scope = CommandScope.All
 export const category = CommandCategory.Bot
 export const subcommands: Record<string, CommandMeta> = {
-  premium_users: { help: 'Lists everyone who has Premium.' },
-  premium_commands: { help: 'Lists the commands that need Premium.' },
+  premium_users: { help: 'Lists everyone who has Tutla Premium.' },
+  premium_commands: { help: 'Lists the commands that need Tutla Premium.' },
   mods: { help: "Lists the bot's installed mods (plugins)." },
   fonts: { help: 'Lists the fonts you can use with /photoshop text.' },
 }
@@ -43,8 +43,12 @@ function premiumCommands(): string {
 export async function execute(ctx: ChatInputCommandInteraction) {
   switch (ctx.options.getSubcommand()) {
     case 'premium_users': {
-      const users = await prisma.discordUser.findMany({ where: { premium: true }, select: { id: true } })
-      const body = users.length ? users.map((u) => `- <@${u.id}>`).join('\n') : 'None yet.'
+      const [given, linked] = await Promise.all([
+        prisma.discordUser.findMany({ where: { premium: true }, select: { id: true } }),
+        prisma.tutlaAccount.findMany({ where: { premiumTier: { gt: 0 }, discordId: { not: null } }, select: { discordId: true } }),
+      ])
+      const ids = [...new Set([...given.map((u) => u.id), ...linked.map((a) => a.discordId)])]
+      const body = ids.length ? ids.map((id) => `- <@${id}>`).join('\n') : 'None yet.'
       await ctx.reply({ content: clip(`__Premium Users__\n${body}`), ephemeral: true, allowedMentions: { parse: [] } })
       return
     }

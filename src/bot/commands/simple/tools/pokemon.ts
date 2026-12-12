@@ -2,7 +2,7 @@ import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.j
 import { clip } from '@/bot/utils/http'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
-export const scope = CommandScope.User
+export const scope = CommandScope.All
 export const category = CommandCategory.Tools
 export const help = 'Looks up a Pokémon by name or number.'
 

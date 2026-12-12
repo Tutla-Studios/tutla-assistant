@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
+import { isPremium } from '@/bot/utils/checks'
 import { addCoins, getAccount } from '@/bot/utils/economy'
 import { pick, randInt } from '@/bot/utils/http'
 
@@ -53,7 +54,7 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   }
 
   let cash = randInt(1, victim.coins)
-  if (victim.premium) cash = Math.min(victim.coins, Math.floor(cash * 1.5))
+  if (await isPremium(user.id).catch(() => false)) cash = Math.min(victim.coins, Math.floor(cash * 1.5))
   await prisma.$transaction([
     prisma.discordUser.update({ where: { id: user.id }, data: { coins: { decrement: cash } } }),
     prisma.discordUser.update({ where: { id: ctx.user.id }, data: { coins: { increment: cash } } }),

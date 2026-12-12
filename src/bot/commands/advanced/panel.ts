@@ -18,7 +18,7 @@ export const subcommands: Record<string, CommandMeta> = {
   changelog: { help: 'Publishes release notes, which /changelog shows.' },
   log: { help: "Shows the bot's recent logs." },
   shell: { help: 'Runs a maintenance action on the bot.' },
-  premium: { help: 'Gives a user Premium, or takes it away.' },
+  premium: { help: "Gives a user premium in the bot, or takes it away. It doesn't change their Tutla account." },
   ban: { help: 'Bans a user from using the bot, or unbans them.' },
   edit: { help: "Changes a user's stored data, such as coins or XP." },
 }

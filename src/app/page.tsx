@@ -1,4 +1,5 @@
 import { connection } from 'next/server'
+import { premiumUrl } from '@/lib/urls'
 import { getCatalog, getCategories } from './commands/catalog'
 import Home from './home'
 
@@ -14,6 +15,7 @@ export default async function Page() {
       commandCount={isPublic.length}
       highlights={isPublic.filter((c) => c.example).map((c) => ({ cmd: c.example!, desc: c.explanation, premium: c.premium }))}
       premiumCommands={[...new Set(isPublic.filter((c) => c.premium).map((c) => c.name.split(' ')[0]))]}
+      premiumUrl={premiumUrl()}
     />
   )
 }
