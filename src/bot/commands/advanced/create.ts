@@ -63,9 +63,6 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   const botPerms = ctx.guild.members.me?.permissions
 
   if (sub === 'emoji') {
-    if (!ctx.memberPermissions.has(PermissionFlagsBits.ManageGuildExpressions)) {
-      return void (await ctx.reply({ content: 'You cannot execute this!', ephemeral: true }))
-    }
     if (!botPerms?.has(PermissionFlagsBits.ManageGuildExpressions)) {
       return void (await ctx.reply({ content: "I don't have permission to manage expressions.", ephemeral: true }))
     }
@@ -89,9 +86,6 @@ export async function execute(ctx: ChatInputCommandInteraction) {
     return
   }
 
-  if (!ctx.memberPermissions.has(PermissionFlagsBits.ManageChannels)) {
-    return void (await ctx.reply({ content: 'You cannot execute this!', ephemeral: true }))
-  }
   if (!botPerms?.has(PermissionFlagsBits.ManageChannels)) {
     return void (await ctx.reply({ content: "I don't have permission to manage channels.", ephemeral: true }))
   }

@@ -13,19 +13,8 @@ import {
   CTABanner,
 } from '@tutla/design'
 import { useReveal, useTypewriter, Reveal, CursorBlink } from '@tutla/design/animations'
-import {
-  IconBot,
-  IconChat,
-  IconCoin,
-  IconGamepad,
-  IconGlobe,
-  IconImage,
-  IconMusic,
-  IconShield,
-  IconSpark,
-  IconTerminal,
-  IconWrench,
-} from './icons'
+import { IconBot, IconChat, IconShield, IconSpark, IconTerminal, NamedIcon } from './icons'
+import type { CategoryEntry } from './commands/catalog'
 import { DISCORD, SiteFooter, SiteNavbar, inviteLinks, wrap } from './site'
 
 const PREMIUM = 'https://tutla.net/shop/discord/tutla-assistance-premium/'
@@ -63,38 +52,12 @@ function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string
 
 const stagger = (i: number) => ((i % 4) + 1) as 1 | 2 | 3 | 4
 
-const FEATURES = [
-  { icon: <IconWrench />, title: 'Tools', desc: 'Weather, translate, timezones, unit & currency conversion, polls, QR codes, URL shortener and more.' },
-  { icon: <IconImage />, title: 'Image editing', desc: 'Captions, gradients, colourblind filters, and a full /photoshop suite — blur, rotate, text, background removal.' },
-  { icon: <IconSpark />, title: 'AI', desc: 'Chat responses, AI image generation and an AI-text detector.' },
-  { icon: <IconCoin />, title: 'Economy', desc: 'Coins, XP, daily rewards, paying and robbing other users, and leaderboards.' },
-  { icon: <IconGamepad />, title: 'Games', desc: 'Tic-tac-toe, connect 4, trivia, infinite rock-paper-scissors and InfiniteCraft.' },
-  { icon: <IconShield />, title: 'Server management', desc: 'Kick, ban, timeout, purge, roles, and creating channels, categories, emojis and stickers.' },
-  { icon: <IconMusic />, title: 'Music player', desc: 'Play YouTube or audio links straight into a voice channel.' },
-  { icon: <IconGlobe />, title: 'Social & info', desc: 'YouTube, Instagram and Modrinth lookups, GitHub repos, whois, IP info, user and server info.' },
-]
-
-const HIGHLIGHTS: { cmd: string; desc: string }[] = [
-  { cmd: '/weather city:Tokyo', desc: "Today's weather for any city." },
-  { cmd: '/translate', desc: 'Translate text between languages, or auto-detect.' },
-  { cmd: '/photoshop removebackground', desc: 'Cut the background out of an image. 🔮' },
-  { cmd: '/caption', desc: 'Slap a meme caption on any picture.' },
-  { cmd: '/game trivia', desc: 'Answer in 15 seconds to win coins.' },
-  { cmd: '/daily', desc: 'Claim free coins and XP every 12 hours.' },
-  { cmd: '/leaderboard coins', desc: 'See who is richest.' },
-  { cmd: '/player play', desc: 'Play music in your voice channel. 🔮' },
-  { cmd: '/youtube', desc: 'Look up, search or download YouTube videos.' },
-  { cmd: '/admin purge', desc: 'Bulk-delete messages, with user filters.' },
-  { cmd: '/rizz', desc: 'A pickup line for every occasion.' },
-  { cmd: '/afk', desc: 'Let people know you are away when they ping you.' },
-]
-
 const FAQ = [
   {
     id: 'free',
     title: 'Is it free?',
     content:
-      'Yes — almost every command is free. A handful of 🔮 premium commands (AI, the music player, some image tools) need Premium. Tutla Assistant is also free & open source.',
+      'Yes — almost every command is free. A handful of commands marked 🔮 need Premium. Tutla Assistant is also free & open source.',
   },
   {
     id: 'anywhere',
@@ -105,7 +68,13 @@ const FAQ = [
   {
     id: 'terms',
     title: 'Why am I asked to accept terms the first time?',
-    content: 'New users accept the Terms of Service once before their first command. After that, you will never see it again.',
+    content: 'New users accept the terms at tutla.net/legal once before their first command. After that, you will never see it again.',
+  },
+  {
+    id: 'account',
+    title: 'Why do some commands ask for a Tutla account?',
+    content:
+      'Commands that hold something of yours, like coins or Premium, need one. Run /connect once to link your Discord account. The same account opens the server dashboard on this site.',
   },
   {
     id: 'help',
@@ -114,9 +83,17 @@ const FAQ = [
   },
 ]
 
-export default function Home({ clientId }: { clientId: string }) {
+export interface HomeProps {
+  clientId: string
+  categories: CategoryEntry[]
+  highlights: { cmd: string; desc: string; premium: boolean }[]
+  commandCount: number
+  premiumCommands: string[]
+}
+
+export default function Home({ clientId, categories, highlights, commandCount, premiumCommands }: HomeProps) {
   useReveal()
-  const typed = useTypewriter(['tools.', 'image editing.', 'AI.', 'economy.', 'games.', 'music.'])
+  const typed = useTypewriter(categories.slice(0, 7).map((c) => `${c.label}.`))
 
   const { primaryHref, inviteServer } = inviteLinks(clientId)
 
@@ -170,7 +147,7 @@ export default function Home({ clientId }: { clientId: string }) {
           </Reveal>
           <Reveal delay={4}>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <Chip icon={<IconTerminal width={13} height={13} />}>100+ slash commands</Chip>
+              <Chip icon={<IconTerminal width={13} height={13} />}>{commandCount} slash commands</Chip>
               <Chip icon={<IconBot width={13} height={13} />}>Works in any server or DM</Chip>
               <Chip icon={<IconShield width={13} height={13} />}>Free &amp; open source</Chip>
             </div>
@@ -180,9 +157,9 @@ export default function Home({ clientId }: { clientId: string }) {
         {/* ── Features ── */}
         <Section id="features" eyebrow="What it does" title="Features">
           <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
-            {FEATURES.map((f, i) => (
-              <Reveal key={f.title} delay={stagger(i)}>
-                <FeatureCard icon={f.icon} title={f.title} desc={f.desc} />
+            {categories.map((c, i) => (
+              <Reveal key={c.label} delay={stagger(i)}>
+                <FeatureCard icon={<NamedIcon name={c.icon} />} title={c.label} desc={c.description} />
               </Reveal>
             ))}
           </div>
@@ -191,11 +168,11 @@ export default function Home({ clientId }: { clientId: string }) {
         {/* ── Command highlights ── */}
         <Section id="commands" eyebrow="Try these" title="Popular commands">
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))' }}>
-            {HIGHLIGHTS.map((h, i) => (
+            {highlights.map((h, i) => (
               <Reveal key={h.cmd} delay={stagger(i)}>
                 <Panel style={{ display: 'flex', flexDirection: 'column', gap: 8, height: '100%' }}>
                   <Code style={{ alignSelf: 'flex-start' }}>{h.cmd}</Code>
-                  <p style={body}>{h.desc}</p>
+                  <p style={body}>{h.desc}{h.premium && ' 🔮'}</p>
                 </Panel>
               </Reveal>
             ))}
@@ -241,7 +218,7 @@ export default function Home({ clientId }: { clientId: string }) {
             <CTABanner
               icon={<IconSpark />}
               title="Unlock 🔮 Premium"
-              desc="AI chat & image generation, the music player, advanced image tools, robbing other users and bigger daily rewards."
+              desc={`${premiumCommands.map((c) => `/${c}`).join(', ')}, and bigger daily rewards.`}
               action={<Button variant="accent" href={PREMIUM}>Get Premium</Button>}
             />
           </Reveal>

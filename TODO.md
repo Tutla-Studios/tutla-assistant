@@ -1,4 +1,8 @@
-# Porting TODO (main → v3)
+# TODO
+
+- [ ] `/calculate` – graphing calculator: after the result, offer a button that opens a graph of the expression
+
+# Porting (main → v3)
 
 Everything from `modules/Cogs/*`, `modules/CLIENT/help.py`, `modules/AdvancedCogs/*` and the
 command-check / daily-loop behaviour of `main.py` + `Module.py` is ported. What's left:

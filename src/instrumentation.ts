@@ -5,6 +5,7 @@ export async function register() {
       import('./bot'),
     ])
     await prisma.$connect()
-    await initBot()
+    // The website should stay up when Discord is down or the token is wrong.
+    await initBot().catch((err) => console.error('The bot failed to start:', err))
   }
 }

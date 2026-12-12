@@ -1,8 +1,10 @@
 import {
   SlashCommandBuilder,
   AttachmentBuilder,
+  GatewayIntentBits,
   type ChatInputCommandInteraction,
 } from 'discord.js'
+import { CommandError } from '@/bot/utils/http'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
@@ -51,15 +53,19 @@ export async function execute(ctx: ChatInputCommandInteraction) {
       await ctx.reply('Guild not found.')
       return
     }
-    const members = await ctx.guild.members.fetch()
+    if (!ctx.client.options.intents.has(GatewayIntentBits.GuildMembers)) {
+      throw new CommandError("I can't list this server's members (the Server Members intent is off).")
+    }
+    await ctx.deferReply()
+    const members = await ctx.guild.members.fetch({ time: 20_000 })
     const arr = [...members.values()].filter((m) => !m.user.bot)
     if (!arr.length) {
-      await ctx.reply('No members in guild')
+      await ctx.followUp('No members in guild')
       return
     }
     const picked = arr[Math.floor(Math.random() * arr.length)]
     const mention = ctx.options.getBoolean('mention') ?? false
-    await ctx.reply(`Selected: ${mention ? picked.toString() : picked.user.username}`)
+    await ctx.followUp(`Selected: ${mention ? picked.toString() : picked.user.username}`)
     return
   }
 

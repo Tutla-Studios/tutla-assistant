@@ -1,11 +1,13 @@
-import { SlashCommandBuilder, InteractionContextType, PermissionFlagsBits, type ChatInputCommandInteraction } from 'discord.js'
+import { SlashCommandBuilder, InteractionContextType, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope } from '@/bot/commands/types'
-import { prisma } from '@/lib/prisma'
-import { AdminLevel, getAdminLevel } from '@/bot/utils/checks'
+import { getSettings, resetSetting, saveSetting } from '@/lib/servers'
+import { FEED_CHANNEL } from '@/bot/settings'
+import { SettingError } from '@/bot/settings/builder'
+import { CommandError } from '@/bot/utils/http'
 
 export const scope = CommandScope.Global
 export const category = CommandCategory.Server
-export const help = 'Subscribes the current channel to the Tutla feed. Run it again to unsubscribe.'
+export const help = "Makes the current channel the server's Tutla feed channel. Run it again to unsubscribe."
 export const permissions = ['ManageGuild', 'ManageChannels'] as const
 export const staffBypass = true
 
@@ -15,24 +17,17 @@ export const data = new SlashCommandBuilder()
   .setContexts(InteractionContextType.Guild)
 
 export async function execute(ctx: ChatInputCommandInteraction) {
-  const perms = ctx.memberPermissions
-  const allowed =
-    perms?.has(PermissionFlagsBits.ManageGuild) ||
-    perms?.has(PermissionFlagsBits.ManageChannels) ||
-    (await getAdminLevel(ctx.user.id)) >= AdminLevel.Admin
-  if (!allowed) {
-    await ctx.reply(
-      'You need to have manage guild/channels permissions or be a Tutla Admin to subscribe this channel to tutla assistance',
-    )
+  if (!ctx.inCachedGuild()) throw new CommandError('This command only works in servers I have been added to.')
+  const current = (await getSettings(ctx.guildId))[FEED_CHANNEL]
+  if (current === ctx.channelId) {
+    await resetSetting(ctx.guildId, FEED_CHANNEL)
+    await ctx.reply('Unsubscribed channel from Tutla Assistance Feed!')
     return
   }
-
-  const existing = await prisma.feedSubscription.findUnique({ where: { channelId: ctx.channelId } })
-  if (existing) {
-    await prisma.feedSubscription.delete({ where: { channelId: ctx.channelId } })
-    await ctx.reply('Unsubscribed channel from Tutla Assistance Feed!')
-  } else {
-    await prisma.feedSubscription.create({ data: { channelId: ctx.channelId, guildId: ctx.guildId } })
-    await ctx.reply('Subscribed channel to Tutla Assistance Feed!')
+  try {
+    await saveSetting(ctx.guild, FEED_CHANNEL, ctx.channelId)
+  } catch (err) {
+    throw err instanceof SettingError ? new CommandError(err.message) : err
   }
+  await ctx.reply(`Subscribed channel to Tutla Assistance Feed!${current ? ` It was posting in <#${current}> before.` : ''}`)
 }

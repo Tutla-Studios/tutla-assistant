@@ -6,8 +6,12 @@ import {
   type ChatInputCommandInteraction,
 } from 'discord.js'
 import { prisma } from '@/lib/prisma'
+import { AccountUnavailableError, accountForDiscord } from '@/lib/account'
+import { permissionLabel, type CommandMeta } from '@/bot/commands/types'
+import { siteUrl } from '@/lib/urls'
+import { CommandError } from './http'
 
-export const TOS_URL = 'https://github.com/TutlaMC/tutla-assistant/blob/main/TOS.md'
+export const TOS_URL = 'https://tutla.net/legal'
 
 /**
  * Admin levels (from the Python bot's Utils.getAdminLevel):
@@ -22,13 +26,8 @@ export enum AdminLevel {
   Owner = 4,
 }
 
-/** Comma-separated Discord user IDs that are always level 4 (bootstraps the first owner). */
-function ownerIds(): Set<string> {
-  return new Set((process.env.BOT_OWNER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean))
-}
-
+/** Admin levels live in the database. Set the first owner with `npm run bot:admin -- <discord id> 4`. */
 export async function getAdminLevel(userId: string): Promise<number> {
-  if (ownerIds().has(userId)) return AdminLevel.Owner
   const user = await prisma.discordUser.findUnique({ where: { id: userId }, select: { adminLevel: true } })
   return user?.adminLevel ?? AdminLevel.User
 }
@@ -39,7 +38,7 @@ export async function isPremium(userId: string): Promise<boolean> {
     where: { id: userId },
     select: { premium: true, adminLevel: true },
   })
-  return !!user?.premium || (await getAdminLevel(userId)) >= AdminLevel.Admin
+  return !!user?.premium || (user?.adminLevel ?? 0) >= AdminLevel.Admin
 }
 
 /** Ask the user to accept the Terms of Service. Resolves true once accepted. */
@@ -49,7 +48,7 @@ async function promptTerms(interaction: ChatInputCommandInteraction): Promise<bo
     new ButtonBuilder().setCustomId('tos_decline').setLabel('Decline').setStyle(ButtonStyle.Danger),
   )
   await interaction.reply({
-    content: `Please accept the [terms and conditions](<${TOS_URL}>) to continue`,
+    content: `Do you accept the [Tutla terms and conditions](<${TOS_URL}>)?`,
     components: [row],
     ephemeral: true,
   })
@@ -79,18 +78,51 @@ async function promptTerms(interaction: ChatInputCommandInteraction): Promise<bo
   return true
 }
 
+/** A button that opens this website's /connect page. */
+export function buildConnectRow(discordId: string) {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setLabel('Connect Tutla account').setStyle(ButtonStyle.Link).setURL(`${siteUrl()}/connect?discord=${discordId}`),
+  )
+}
+
+/** True if the user has connected a Tutla account. Otherwise asks them to, and returns false. */
+async function accountCheck(interaction: ChatInputCommandInteraction): Promise<boolean> {
+  try {
+    if (await accountForDiscord(interaction.user.id)) return true
+  } catch (err) {
+    if (!(err instanceof AccountUnavailableError)) throw err
+    throw new CommandError("Couldn't check your Tutla account right now. Try again in a minute.")
+  }
+  await interaction.reply({
+    content: 'This command needs a Tutla account. Connect yours, then run the command again.',
+    components: [buildConnectRow(interaction.user.id)],
+    ephemeral: true,
+  })
+  return false
+}
+
+/** Server permissions from the command registry: any one of them is enough. */
+async function permissionCheck(interaction: ChatInputCommandInteraction, meta: CommandMeta, isAdmin: boolean): Promise<boolean> {
+  if (!meta.permissions?.length) return true
+  if (meta.permissions.some((p) => interaction.memberPermissions?.has(p))) return true
+  if (meta.staffBypass && isAdmin) return true
+  await interaction.reply({
+    content: `You need this permission to use this command: ${meta.permissions.map(permissionLabel).join(' or ')}.`,
+    ephemeral: true,
+  })
+  return false
+}
+
 /**
  * Port of Module.commandCheck: runs before every command (unless the command sets `skipChecks`).
- * Blocks bot-banned users, gates premium commands, asks for ToS acceptance on first use,
- * and gives +1 XP per command. Returns false if the interaction was already answered.
+ * Blocks bot-banned users, enforces what the registry says the command needs (permissions, premium,
+ * Tutla account), asks for ToS acceptance on first use, and gives +1 XP per command.
+ * Returns false if the interaction was already answered.
  */
-export async function commandCheck(interaction: ChatInputCommandInteraction, needsPremium = false): Promise<boolean> {
+export async function commandCheck(interaction: ChatInputCommandInteraction, meta: CommandMeta): Promise<boolean> {
   const userId = interaction.user.id
-  const [user, adminLevel] = await Promise.all([
-    prisma.discordUser.findUnique({ where: { id: userId } }),
-    getAdminLevel(userId),
-  ])
-  const isAdmin = adminLevel >= AdminLevel.Admin
+  const user = await prisma.discordUser.findUnique({ where: { id: userId } })
+  const isAdmin = (user?.adminLevel ?? 0) >= AdminLevel.Admin
 
   if (user?.banned && !isAdmin) {
     await interaction.reply({
@@ -100,7 +132,9 @@ export async function commandCheck(interaction: ChatInputCommandInteraction, nee
     return false
   }
 
-  if (needsPremium && !user?.premium && !isAdmin) {
+  if (!(await permissionCheck(interaction, meta, isAdmin))) return false
+
+  if (meta.premium && !user?.premium && !isAdmin) {
     await interaction.reply({ content: '🔮 This command is for **premium** users only.', ephemeral: true })
     return false
   }
@@ -110,6 +144,8 @@ export async function commandCheck(interaction: ChatInputCommandInteraction, nee
     await promptTerms(interaction)
     return false
   }
+
+  if (meta.account && !(await accountCheck(interaction))) return false
 
   await prisma.discordUser.update({ where: { id: userId }, data: { xp: { increment: 1 } } })
   return true

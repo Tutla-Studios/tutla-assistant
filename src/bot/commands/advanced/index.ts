@@ -7,6 +7,7 @@ import * as player from './player'
 import * as leaderboard from './leaderboard'
 import * as list from './list'
 import * as panel from './panel'
+import * as settings from './settings'
 
 export const commands: [string, Command][] = [
   [admin.data.name, admin],
@@ -17,4 +18,5 @@ export const commands: [string, Command][] = [
   [leaderboard.data.name, leaderboard],
   [list.data.name, list],
   [panel.data.name, panel],
+  [settings.data.name, settings],
 ]

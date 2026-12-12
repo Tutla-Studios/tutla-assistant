@@ -72,7 +72,6 @@ export const data = new SlashCommandBuilder()
       .addRoleOption((o) => o.setName('role').setDescription('Role')),
   )
 
-const DENIED = { content: 'You cannot execute this!', ephemeral: true }
 const HIERARCHY =
   "You cannot perform this action to the specified user because the user's role is higher than yours"
 
@@ -96,14 +95,11 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   }
   const sub = ctx.options.getSubcommand()
   const me = ctx.member
-  const perms = ctx.memberPermissions
   const botPerms = ctx.guild.members.me?.permissions
 
   switch (sub) {
     case 'kick':
     case 'ban': {
-      const flag = sub === 'kick' ? PermissionFlagsBits.KickMembers : PermissionFlagsBits.BanMembers
-      if (!perms.has(flag)) return void (await ctx.reply(DENIED))
       const target = ctx.options.getMember('user')
       if (!target) return void (await ctx.reply({ content: 'That user is not in this server.', ephemeral: true }))
       if (!outranks(me, target)) return void (await ctx.reply(HIERARCHY))
@@ -119,7 +115,6 @@ export async function execute(ctx: ChatInputCommandInteraction) {
     }
 
     case 'purge': {
-      if (!perms.has(PermissionFlagsBits.ManageMessages)) return void (await ctx.reply(DENIED))
       const channel = ctx.channel
       if (!channel || !('bulkDelete' in channel)) {
         return void (await ctx.reply({ content: "Can't purge messages here.", ephemeral: true }))
@@ -140,7 +135,6 @@ export async function execute(ctx: ChatInputCommandInteraction) {
     }
 
     case 'role': {
-      if (!perms.has(PermissionFlagsBits.ManageRoles)) return void (await ctx.reply(DENIED))
       const target = ctx.options.getMember('user')
       const role = ctx.options.getRole('role', true)
       if (!target) return void (await ctx.reply({ content: 'That user is not in this server.', ephemeral: true }))
@@ -155,7 +149,6 @@ export async function execute(ctx: ChatInputCommandInteraction) {
     }
 
     case 'timeout': {
-      if (!perms.has(PermissionFlagsBits.ModerateMembers)) return void (await ctx.reply(DENIED))
       const target = ctx.options.getMember('member')
       if (!target) return void (await ctx.reply({ content: 'That user is not in this server.', ephemeral: true }))
       if (!outranks(me, target)) return void (await ctx.reply(HIERARCHY))
@@ -177,7 +170,6 @@ export async function execute(ctx: ChatInputCommandInteraction) {
     }
 
     case 'delete': {
-      if (!perms.has(PermissionFlagsBits.ManageChannels)) return void (await ctx.reply(DENIED))
       if (!botPerms?.has(PermissionFlagsBits.ManageChannels)) {
         return void (await ctx.reply({ content: "I don't have permission to manage channels.", ephemeral: true }))
       }

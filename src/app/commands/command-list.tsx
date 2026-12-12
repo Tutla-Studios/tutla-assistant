@@ -7,8 +7,8 @@ import { IconSearch, IconTerminal } from '../icons'
 import type { CommandEntry } from './catalog'
 
 const ALL = 'All'
-const ACCESS = [ALL, 'Free', 'Premium', 'Staff']
-const WHERE = [ALL, 'Servers', 'DMs']
+const ACCESS = [ALL, 'Free', 'Premium', 'Needs account', 'Staff']
+const WHERE = ['Servers', 'DMs']
 
 interface Filters {
   q: string
@@ -17,7 +17,7 @@ interface Filters {
   where: string
 }
 
-const DEFAULTS: Filters = { q: '', category: ALL, access: ALL, where: ALL }
+const DEFAULTS: Filters = { q: '', category: ALL, access: ALL, where: 'Servers' }
 
 const text: CSSProperties = { color: 'var(--text-body)', fontSize: '0.84rem', lineHeight: 1.7, margin: 0 }
 
@@ -45,8 +45,8 @@ function matchesFilters(c: CommandEntry, f: Filters): boolean {
   if (f.category !== ALL && c.category !== f.category) return false
   if (f.access === 'Free' && (c.premium || c.staff)) return false
   if (f.access === 'Premium' && !c.premium) return false
+  if (f.access === 'Needs account' && !c.account) return false
   if (f.access === 'Staff' && !c.staff) return false
-  if (f.where === 'Servers' && !c.inServers) return false
   if (f.where === 'DMs' && !c.inDMs) return false
   return matchesQuery(c, f.q)
 }
@@ -66,9 +66,9 @@ function CommandCard({ c }: { c: CommandEntry }) {
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <h3 style={{ margin: '0 6px 0 0', fontSize: '1rem', fontWeight: 800, color: 'var(--text-strong)' }}>/{c.name}</h3>
         {c.premium && <Badge>Premium</Badge>}
+        {c.account && !c.staff && <Badge variant="outline">Tutla account</Badge>}
         {c.staff && <Badge variant="outline" tone="error">Bot staff</Badge>}
         {!c.inDMs && <Badge variant="outline" tone="muted">Servers only</Badge>}
-        {!c.inServers && <Badge variant="outline" tone="muted">DMs only</Badge>}
       </div>
 
       <p style={text}>{c.explanation}</p>
@@ -127,7 +127,7 @@ export default function CommandList({ commands, clientId, initial }: { commands:
   const categories = useMemo(() => [ALL, ...new Set(commands.map((c) => c.category))], [commands])
 
   const [filters, setFilters] = useState<Filters>(() => {
-    const valid = (value: string, options: string[]) => (options.includes(value) ? value : ALL)
+    const valid = (value: string, options: string[]) => (options.includes(value) ? value : options[0])
     return {
       q: initial.q,
       category: valid(initial.category, categories),

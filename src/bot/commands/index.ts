@@ -37,6 +37,12 @@ export const commands = new Collection<string, Command>([
   ...client.commands,
 ])
 
+const ALL_CONTEXTS = [
+  InteractionContextType.Guild,
+  InteractionContextType.BotDM,
+  InteractionContextType.PrivateChannel,
+]
+
 function toBody(c: Command): object {
   const json = c.data.toJSON() as object
   switch (c.scope) {
@@ -44,7 +50,7 @@ function toBody(c: Command): object {
       return {
         ...json,
         integration_types: [ApplicationIntegrationType.UserInstall],
-        contexts: [InteractionContextType.BotDM, InteractionContextType.PrivateChannel],
+        contexts: ALL_CONTEXTS,
       }
     case CommandScope.All:
       return {
@@ -53,11 +59,7 @@ function toBody(c: Command): object {
           ApplicationIntegrationType.GuildInstall,
           ApplicationIntegrationType.UserInstall,
         ],
-        contexts: [
-          InteractionContextType.Guild,
-          InteractionContextType.BotDM,
-          InteractionContextType.PrivateChannel,
-        ],
+        contexts: ALL_CONTEXTS,
       }
     default:
       return json

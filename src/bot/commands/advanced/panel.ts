@@ -1,4 +1,11 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
+import {
+  ActionRowBuilder,
+  ModalBuilder,
+  SlashCommandBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  type ChatInputCommandInteraction,
+} from 'discord.js'
 import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
 import { AdminLevel, getAdminLevel } from '@/bot/utils/checks'
@@ -8,6 +15,7 @@ export const scope = CommandScope.All
 export const category = CommandCategory.Bot
 export const staff = true
 export const subcommands: Record<string, CommandMeta> = {
+  changelog: { help: 'Publishes release notes, which /changelog shows.' },
   log: { help: "Shows the bot's recent logs." },
   shell: { help: 'Runs a maintenance action on the bot.' },
   premium: { help: 'Gives a user Premium, or takes it away.' },
@@ -53,6 +61,12 @@ export const data = new SlashCommandBuilder()
   )
   .addSubcommand((s) =>
     s
+      .setName('changelog')
+      .setDescription('Publish release notes to /changelog')
+      .addStringOption((o) => o.setName('version').setDescription('Version, e.g. 3.1').setRequired(true).setMaxLength(20)),
+  )
+  .addSubcommand((s) =>
+    s
       .setName('edit')
       .setDescription('Edit user data')
       .addUserOption((o) => o.setName('user').setDescription('User').setRequired(true))
@@ -71,6 +85,7 @@ const REQUIRED: Record<string, AdminLevel> = {
   log: AdminLevel.Owner,
   shell: AdminLevel.Owner,
   edit: AdminLevel.Owner,
+  changelog: AdminLevel.Owner,
   premium: AdminLevel.Premium,
   ban: AdminLevel.Moderator,
 }
@@ -148,6 +163,26 @@ export async function execute(ctx: ChatInputCommandInteraction) {
           ? next ? `Gave ${user} premium!` : `Revoked premium off ${user}!`
           : next ? `Banned ${user}` : `Unbanned ${user}!`
       await ctx.reply({ content: msg, ephemeral: true })
+      return
+    }
+
+    case 'changelog': {
+      const version = ctx.options.getString('version', true)
+      const customId = `panel_changelog_${ctx.id}`
+      await ctx.showModal(
+        new ModalBuilder()
+          .setCustomId(customId)
+          .setTitle(`Release notes for ${version}`)
+          .addComponents(
+            new ActionRowBuilder<TextInputBuilder>().addComponents(
+              new TextInputBuilder().setCustomId('body').setLabel('Release notes (markdown)').setStyle(TextInputStyle.Paragraph).setMaxLength(2000),
+            ),
+          ),
+      )
+      const modal = await ctx.awaitModalSubmit({ filter: (i) => i.customId === customId, time: 15 * 60_000 }).catch(() => null)
+      if (!modal) return
+      await prisma.changelogEntry.create({ data: { version, body: modal.fields.getTextInputValue('body') } })
+      await modal.reply({ content: `Published the release notes for ${version}.`, ephemeral: true })
       return
     }
 

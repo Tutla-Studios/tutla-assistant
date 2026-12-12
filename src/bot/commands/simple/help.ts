@@ -10,8 +10,9 @@ import {
   type ChatInputCommandInteraction,
   type StringSelectMenuInteraction,
 } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, commandMeta } from '@/bot/commands/types'
 import { commands, type Command } from '@/bot/commands'
+import { TOS_URL } from '@/bot/utils/checks'
 
 export const scope = CommandScope.All
 export const category = CommandCategory.Bot
@@ -26,8 +27,6 @@ export const data = new SlashCommandBuilder()
   .addStringOption((opt) =>
     opt.setName('command').setDescription('Get info about a specific command').setRequired(false),
   )
-
-const TOS_URL = 'https://raw.githubusercontent.com/TutlaMC/tutla-assistant/main/TOS.md'
 
 const ABOUT = `**Tutla Assistant** is a multi-purpose Discord bot built by TutlaMC.
 It offers tools, utility commands, and more — all accessible as a user-installable app.
@@ -71,7 +70,7 @@ function describeCommand(cmd: Command): string {
   const subs = (json.options ?? []).filter((o) => o.type === SUBCOMMAND || o.type === SUBCOMMAND_GROUP)
   if (subs.length === 0) return commandify(json.name, json.description, json.options, cmd.premium)
 
-  const isPremium = (sub: string) => !!cmd.premium || !!cmd.premiumSubcommands?.includes(sub)
+  const isPremium = (sub: string) => commandMeta(cmd, sub).premium
   let out = `### ${json.name.toUpperCase()}\n`
   for (const sub of subs) {
     if (sub.type === SUBCOMMAND_GROUP) {
@@ -175,14 +174,7 @@ async function handleMenuSelect(i: StringSelectMenuInteraction) {
   }
 
   if (value === 'tos') {
-    try {
-      const res = await fetch(TOS_URL)
-      const tos = res.ok ? await res.text() : 'Could not fetch Terms of Service.'
-      const trimmed = tos.length > 1900 ? tos.slice(0, 1900) + '\n…(truncated)' : tos
-      await i.reply({ content: `Here is the TOS:\n${trimmed}`, ephemeral: true })
-    } catch {
-      await i.reply({ content: 'Could not fetch Terms of Service.', ephemeral: true })
-    }
+    await i.reply({ content: `You can read the terms and conditions at ${TOS_URL}`, ephemeral: true })
   }
 }
 

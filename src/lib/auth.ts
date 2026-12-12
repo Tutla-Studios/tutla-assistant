@@ -3,8 +3,10 @@ import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { genericOAuth } from 'better-auth/plugins'
 import { nextCookies } from 'better-auth/next-js'
 import { prisma } from './prisma'
+import { accountUrl, siteUrl } from './urls'
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+const BASE_URL = siteUrl()
+const ACCOUNT_URL = accountUrl()
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: 'postgresql' }),
@@ -29,26 +31,25 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    nextCookies(),
     genericOAuth({
       config: [
         {
           providerId: 'tutla',
           clientId: process.env.TUTLA_CLIENT_ID!,
           clientSecret: process.env.TUTLA_CLIENT_SECRET!,
-          authorizationUrl: 'https://account.tutla.net/api/oauth/authorize',
-          tokenUrl: 'https://account.tutla.net/api/oauth/token',
-          userInfoUrl: 'https://account.tutla.net/api/oauth/userinfo',
+          authorizationUrl: `${ACCOUNT_URL}/api/oauth/authorize`,
+          tokenUrl: `${ACCOUNT_URL}/api/oauth/token`,
+          userInfoUrl: `${ACCOUNT_URL}/api/oauth/userinfo`,
           scopes: ['all'],
           redirectURI: `${BASE_URL}/login/callback`,
+          // Keep the name, email and picture in step with the Tutla account on every sign-in.
+          overrideUserInfo: true,
           getUserInfo: async (tokens) => {
-            const res = await fetch('https://account.tutla.net/api/oauth/userinfo', {
+            const res = await fetch(`${ACCOUNT_URL}/api/oauth/userinfo`, {
               headers: { Authorization: `Bearer ${tokens.accessToken}` },
             })
             if (!res.ok) return null
             const user = await res.json()
-
-            if ((user.permissionLevel || 0) < 80) return null
 
             return {
               id: user.id,
@@ -64,6 +65,8 @@ export const auth = betterAuth({
         },
       ],
     }),
+    // Has to be last, so it sees the cookies the other plugins set.
+    nextCookies(),
   ],
 })
 

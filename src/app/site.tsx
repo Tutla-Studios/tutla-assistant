@@ -6,7 +6,7 @@ import { IconGithub } from './icons'
 
 export const GITHUB = 'https://github.com/TutlaMC/tutla-assistant'
 export const DISCORD = 'https://discord.tutla.net'
-export const TOS = `${GITHUB}/blob/main/TOS.md`
+export const TOS = 'https://tutla.net/legal'
 
 export const wrap: CSSProperties = {
   maxWidth: 'var(--container-max)',
@@ -34,6 +34,7 @@ export function SiteNavbar({ clientId }: { clientId: string }) {
         { label: 'Commands', href: '/commands' },
         { label: 'Add', href: '/#add' },
         { label: 'FAQ', href: '/#faq' },
+        { label: 'Dashboard', href: '/dashboard' },
       ]}
       social={[{ href: GITHUB, icon: <IconGithub /> }]}
       action={

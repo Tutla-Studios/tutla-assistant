@@ -1,17 +1,9 @@
 // Server only: imports the bot's commands. Client components may only import types from here.
+// Everything here comes from the command registry. Change the command to change the website.
 import { ApplicationCommandOptionType as Opt, InteractionContextType } from 'discord.js'
 // Must come first: some commands import this module, so it has to start the import cycle.
 import { commands } from '@/bot/commands'
-import { CommandScope, type Command } from '@/bot/commands/types'
-import { commands as tools } from '@/bot/commands/simple/tools'
-import { commands as ai } from '@/bot/commands/ai'
-import { commands as computing } from '@/bot/commands/computing'
-import { commands as economy } from '@/bot/commands/economy'
-import { commands as image } from '@/bot/commands/image'
-import { commands as info } from '@/bot/commands/info'
-import { commands as socialmedia } from '@/bot/commands/socialmedia'
-import { commands as troll } from '@/bot/commands/troll'
-import { EXPLANATIONS, PERMISSIONS } from './details'
+import { CATEGORIES, CommandScope, commandMeta, permissionLabel, type Command, type CommandCategory } from '@/bot/commands/types'
 
 export interface CommandOption {
   name: string
@@ -25,13 +17,24 @@ export interface CommandEntry {
   /** Full name without the slash, e.g. "photoshop blur". */
   name: string
   explanation: string
+  /** Set on the commands featured on the homepage. */
+  example?: string
   category: string
   premium: boolean
+  /** Needs a connected Tutla account. */
+  account: boolean
   staff: boolean
-  inServers: boolean
+  /** Works outside servers too. Every command works in servers. */
   inDMs: boolean
   permission?: string
   options: CommandOption[]
+}
+
+export interface CategoryEntry {
+  label: string
+  description: string
+  icon: string
+  count: number
 }
 
 interface RawOption {
@@ -62,32 +65,6 @@ const TYPE_LABELS: Partial<Record<number, string>> = {
   [Opt.Attachment]: 'file',
 }
 
-const FALLBACK_CATEGORY = 'Bot'
-
-const CATEGORY = new Map<string, string>()
-const groups: [string, readonly (readonly [string, Command])[]][] = [
-  ['Tools', tools],
-  ['AI', ai],
-  ['Computing', computing],
-  ['Economy', economy],
-  ['Image editing', image],
-  ['Info & social', info],
-  ['Info & social', socialmedia],
-  ['Fun', troll],
-]
-for (const [label, list] of groups) for (const [name] of list) CATEGORY.set(name, label)
-// Folders that mix categories (advanced/, client/) are sorted by command instead.
-for (const [name, label] of [
-  ['admin', 'Server management'],
-  ['create', 'Server management'],
-  ['game', 'Games'],
-  ['photoshop', 'Image editing'],
-  ['player', 'Music'],
-  ['leaderboard', 'Economy'],
-  ['say', 'Tools'],
-  ['dm', 'Tools'],
-] as const) CATEGORY.set(name, label)
-
 function toEntries(cmd: Command): CommandEntry[] {
   const json = cmd.data.toJSON() as RawCommand
   const guildOnly =
@@ -95,17 +72,17 @@ function toEntries(cmd: Command): CommandEntry[] {
     (cmd.scope === CommandScope.Global && !!json.contexts?.every((c) => c === InteractionContextType.Guild))
 
   const entry = (path: string[], description: string, options: RawOption[] = []): CommandEntry => {
-    const name = path.join(' ')
+    const meta = commandMeta(cmd, path.slice(1).join(' ') || null)
     return {
-      name,
-      explanation: EXPLANATIONS[name] ?? description,
-      category: CATEGORY.get(json.name) ?? FALLBACK_CATEGORY,
-      premium: !!cmd.premium || (path.length > 1 && !!cmd.premiumSubcommands?.includes(path[path.length - 1])),
-      staff: json.name === 'panel',
-      // Mirrors the contexts set in toBody() in @/bot/commands.
-      inServers: cmd.scope !== CommandScope.User,
+      name: path.join(' '),
+      explanation: meta.help ?? description,
+      example: meta.example,
+      category: CATEGORIES[cmd.category].label,
+      premium: !!meta.premium,
+      account: !!meta.account,
+      staff: !!cmd.staff,
       inDMs: !guildOnly,
-      permission: PERMISSIONS[name],
+      permission: meta.permissions?.map(permissionLabel).join(' or '),
       options: options.map((o) => ({
         name: o.name,
         type: TYPE_LABELS[o.type] ?? 'value',
@@ -124,7 +101,17 @@ function toEntries(cmd: Command): CommandEntry[] {
   return walk([json.name], json)
 }
 
-export const getCatalog = (): CommandEntry[] =>
-  [...commands.values()]
+/** Every command, in the order of the categories. */
+export function getCatalog(): CommandEntry[] {
+  const order = Object.values(CATEGORIES).map((c) => c.label)
+  return [...commands.values()]
     .flatMap(toEntries)
-    .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
+    .sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || a.name.localeCompare(b.name))
+}
+
+/** The categories that have commands, for the homepage. */
+export function getCategories(catalog = getCatalog()): CategoryEntry[] {
+  return (Object.keys(CATEGORIES) as CommandCategory[])
+    .map((key) => ({ ...CATEGORIES[key], count: catalog.filter((c) => c.category === CATEGORIES[key].label).length }))
+    .filter((c) => c.count > 0)
+}

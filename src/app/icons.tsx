@@ -29,3 +29,26 @@ export const IconGlobe = (p: P) => <svg {...base(p)}><circle cx="12" cy="12" r="
 export const IconChat = (p: P) => <svg {...base(p)}><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12Z" /></svg>
 export const IconGithub = (p: P) => <svg {...base(p)}><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1S18.7.7 16 2.5a13.4 13.4 0 0 0-7 0C6.3.7 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.7c0 5.5 3.3 6.7 6.4 7a3.4 3.4 0 0 0-.9 2.6V22" /></svg>
 export const IconSearch = (p: P) => <svg {...base(p)}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+export const IconServer = (p: P) => <svg {...base(p)}><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></svg>
+export const IconLink = (p: P) => <svg {...base(p)}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+export const IconRefresh = (p: P) => <svg {...base(p)}><path d="M20 11a8 8 0 0 0-14-4L3 10M4 13a8 8 0 0 0 14 4l3-3M3 5v5h5M21 19v-5h-5" /></svg>
+
+/** Icons the command registry can name for a category. */
+const BY_NAME: Record<string, (p: P) => React.JSX.Element> = {
+  terminal: IconTerminal,
+  bot: IconBot,
+  wrench: IconWrench,
+  image: IconImage,
+  spark: IconSpark,
+  coin: IconCoin,
+  gamepad: IconGamepad,
+  shield: IconShield,
+  music: IconMusic,
+  globe: IconGlobe,
+  chat: IconChat,
+}
+
+export function NamedIcon({ name, ...props }: P & { name: string }) {
+  const Icon = BY_NAME[name] ?? IconTerminal
+  return <Icon {...props} />
+}

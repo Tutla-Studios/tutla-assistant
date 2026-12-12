@@ -2,10 +2,16 @@
 
 # ── base: runtime OS deps ─────────────────────────────────────────────────────
 FROM node:24-bookworm-slim AS base
-# ffmpeg: /player voice transcoding · openssl: Prisma · ca-certificates: outbound HTTPS
+# ffmpeg: /player voice transcoding · openssl: Prisma · ca-certificates, curl: outbound HTTPS
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ffmpeg openssl ca-certificates \
+  && apt-get install -y --no-install-recommends ffmpeg openssl ca-certificates curl \
   && rm -rf /var/lib/apt/lists/*
+# yt-dlp: streams music for /player. YouTube breaks old versions, so rebuild with --no-cache if
+# songs stop playing.
+RUN case "$(uname -m)" in aarch64) file=yt-dlp_linux_aarch64 ;; *) file=yt-dlp_linux ;; esac \
+  && curl -fsSL -o /usr/local/bin/yt-dlp "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$file" \
+  && chmod +x /usr/local/bin/yt-dlp \
+  && yt-dlp --version
 WORKDIR /app
 
 # ── deps: install node_modules (cached unless the lockfile changes) ───────────

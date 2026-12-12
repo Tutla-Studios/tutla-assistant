@@ -2,6 +2,7 @@
 import type { Client, EmbedBuilder } from 'discord.js'
 import { prisma } from '@/lib/prisma'
 import { state } from '@/bot/state'
+import { FEED_CHANNEL } from '@/bot/settings'
 
 const QOTD_KEY = 'qotd'
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -18,19 +19,20 @@ export async function fetchLoggingChannel(client: Client) {
   return channel?.isTextBased() && 'send' in channel ? channel : null
 }
 
-/** Send a message to every subscribed channel; returns how many it reached. */
+/** Send a message to the feed channel of every server that set one; returns how many it reached. */
 export async function sendToSubscribers(client: Client, content: string, embed?: EmbedBuilder): Promise<number> {
-  const subs = await prisma.feedSubscription.findMany()
+  const subs = await prisma.serverSetting.findMany({ where: { key: FEED_CHANNEL } })
   let sent = 0
   for (const sub of subs) {
+    const channelId = String(sub.value)
     try {
-      const channel = await client.channels.fetch(sub.channelId)
+      const channel = await client.channels.fetch(channelId)
       if (channel?.isTextBased() && 'send' in channel) {
         await channel.send({ content, embeds: embed ? [embed] : [] })
         sent++
       }
     } catch {
-      console.warn(`Can't send feed to subscribed channel ${sub.channelId}`)
+      console.warn(`Can't send feed to subscribed channel ${channelId}`)
     }
   }
   return sent

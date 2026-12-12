@@ -1,5 +1,6 @@
 import type { Command } from '@/bot/commands/types'
 import * as changelog from './changelog'
+import * as connect from './connect'
 import * as dm from './dm'
 import * as premium from './premium'
 import * as reload from './reload'
@@ -11,6 +12,7 @@ import * as version from './version'
 
 export const commands: [string, Command][] = [
   [changelog.data.name, changelog],
+  [connect.data.name, connect],
   [dm.data.name, dm],
   [premium.data.name, premium],
   [reload.data.name, reload],

@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, commandMeta, type CommandMeta } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
 import { commands } from '@/bot/commands'
 import { clip } from '@/bot/utils/http'
@@ -34,7 +34,7 @@ function premiumCommands(): string {
     const json = cmd.data.toJSON() as RawCommand
     if (cmd.premium) lines.push(`${json.name}: ${json.description}`)
     for (const sub of json.options ?? []) {
-      if (sub.type === 1 && cmd.premiumSubcommands?.includes(sub.name)) lines.push(`${json.name} ${sub.name}: ${sub.description}`)
+      if (sub.type === 1 && commandMeta(cmd, sub.name).premium && !cmd.premium) lines.push(`${json.name} ${sub.name}: ${sub.description}`)
     }
   }
   return lines.join('\n')
