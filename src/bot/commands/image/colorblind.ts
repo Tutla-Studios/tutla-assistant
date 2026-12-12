@@ -1,9 +1,11 @@
 import { SlashCommandBuilder, AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import sharp from 'sharp'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { readImage } from '@/bot/utils/images'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Image
+export const help = "Swaps an image's colour channels for a colourblind-style effect."
 
 export const data = new SlashCommandBuilder()
   .setName('colorblind')

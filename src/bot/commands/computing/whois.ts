@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { rapidApi } from '@/bot/utils/http'
 
 function convertToString(data: Record<string, unknown>): string {
@@ -12,6 +12,8 @@ function convertToString(data: Record<string, unknown>): string {
 }
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Computing
+export const help = 'Shows the registration details of a domain.'
 
 export const data = new SlashCommandBuilder()
   .setName('whois')

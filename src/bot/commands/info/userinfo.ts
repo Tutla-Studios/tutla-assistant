@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, PermissionFlagsBits, GuildMember, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { clip } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Info
+export const help = "Shows information about a user's account."
 
 export const data = new SlashCommandBuilder()
   .setName('userinfo')

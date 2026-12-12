@@ -11,12 +11,15 @@ import {
   type ChatInputCommandInteraction,
 } from 'discord.js'
 import * as cheerio from 'cheerio'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { isPremium } from '@/bot/utils/checks'
 import { BROWSER_UA, CommandError, fetchText } from '@/bot/utils/http'
 import { audioUrl, videoUrl, youtubeId, ytApi, ytDownloadInfo } from '@/bot/utils/youtube'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Info
+export const help = 'Looks up a YouTube video by link, or searches for one. Downloads are available too.'
+export const example = '/youtube'
 
 export const data = new SlashCommandBuilder()
   .setName('youtube')

@@ -7,10 +7,13 @@ import {
   type User,
 } from 'discord.js'
 import sharp from 'sharp'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { CommandError, fetchBuffer, fetchJson, rapidApi } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Tools
+export const help =
+  'Makes the bot say something, optionally styled as another user or read out as audio. Text is filtered.'
 export const premium = true
 
 export const data = new SlashCommandBuilder()

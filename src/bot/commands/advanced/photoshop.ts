@@ -6,13 +6,27 @@ import {
 } from 'discord.js'
 import sharp from 'sharp'
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { CommandError, fetchBuffer, fetchJson } from '@/bot/utils/http'
 import { FONTS, fontPath, readImage, toHex } from '@/bot/utils/images'
 import { removeBackground } from './removebg'
 
 export const scope = CommandScope.All
-export const premiumSubcommands = ['getcolors', 'extract_text', 'kernel', 'removebackground', 'text', 'image'] as const
+export const category = CommandCategory.Image
+export const subcommands: Record<string, CommandMeta> = {
+  getcolors: { help: 'Lists every colour in an image as a text file of hex codes.', premium: true },
+  extract_text: { help: 'Reads the text out of an image.', premium: true },
+  kernel: { help: 'Deep-fries an image with a harsh filter.', premium: true },
+  removewhite: { help: 'Makes the pure white parts of an image transparent.' },
+  removebackground: { help: 'Cuts the background out of an image.', example: '/photoshop removebackground', premium: true },
+  text: { help: 'Writes text on an image, with your choice of font, size, colour and position.', premium: true },
+  image: { help: 'Pastes one image on top of another.', premium: true },
+  placeholder: { help: 'Generates a blank placeholder image of any size.' },
+  convert: { help: 'Converts an image to another file type.' },
+  resize: { help: 'Stretches or shrinks an image to an exact size.' },
+  rotate: { help: 'Rotates an image counter-clockwise, keeping its original size.' },
+  blur: { help: 'Blurs a rectangular region of an image.' },
+}
 
 const withImage = (s: SlashCommandSubcommandBuilder) =>
   s.addAttachmentOption((o) => o.setName('image').setDescription('Image to edit').setRequired(true))

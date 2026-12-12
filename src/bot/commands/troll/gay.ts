@@ -1,7 +1,9 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Fun
+export const help = 'Gives a user a joke rating.'
 
 export const data = new SlashCommandBuilder()
   .setName('gay')

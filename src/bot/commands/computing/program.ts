@@ -1,8 +1,11 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { clip, rapidApi } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Computing
+export const help = 'Runs a piece of code and posts its output.'
+export const account = true
 
 export const data = new SlashCommandBuilder()
   .setName('program')

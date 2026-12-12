@@ -1,4 +1,9 @@
-import type { ChatInputCommandInteraction } from 'discord.js'
+import type {
+  AutocompleteInteraction,
+  ButtonInteraction,
+  ChatInputCommandInteraction,
+  PermissionsString,
+} from 'discord.js'
 
 export enum CommandScope {
   /** Deployed to DISCORD_GUILD_ID only — instant, good for dev/admin commands. */
@@ -11,16 +16,91 @@ export enum CommandScope {
   All = 'all',
 }
 
-export interface Command {
+export enum CommandCategory {
+  Tools = 'tools',
+  Image = 'image',
+  AI = 'ai',
+  Economy = 'economy',
+  Games = 'games',
+  Server = 'server',
+  Music = 'music',
+  Info = 'info',
+  Computing = 'computing',
+  Fun = 'fun',
+  Bot = 'bot',
+}
+
+export interface CategoryInfo {
+  label: string
+  description: string
+  /** Icon name, drawn by whatever displays the category (see src/app/icons.tsx). */
+  icon: string
+}
+
+/** Shown in this order on the website. */
+export const CATEGORIES: Record<CommandCategory, CategoryInfo> = {
+  [CommandCategory.Tools]: { label: 'Tools', icon: 'wrench', description: 'Weather, translate, timezones, currency conversion, polls, short links and more.' },
+  [CommandCategory.Image]: { label: 'Image editing', icon: 'image', description: 'Captions, gradients, colourblind filters, and a full /photoshop suite.' },
+  [CommandCategory.AI]: { label: 'AI', icon: 'spark', description: 'Chat responses, image generation and an AI-text detector.' },
+  [CommandCategory.Economy]: { label: 'Economy', icon: 'coin', description: 'Coins, XP, daily rewards, paying and robbing other users, and leaderboards.' },
+  [CommandCategory.Games]: { label: 'Games', icon: 'gamepad', description: 'Tic-tac-toe, connect 4, trivia, infinite rock-paper-scissors and InfiniteCraft.' },
+  [CommandCategory.Server]: { label: 'Server management', icon: 'shield', description: 'Moderation, channels, emojis, and the settings of Tutla Assistant in your server.' },
+  [CommandCategory.Music]: { label: 'Music', icon: 'music', description: 'Search YouTube or Spotify and stream straight into a voice channel, with a queue.' },
+  [CommandCategory.Info]: { label: 'Info & social', icon: 'globe', description: 'YouTube, Instagram and Modrinth lookups, word definitions, user and server info.' },
+  [CommandCategory.Computing]: { label: 'Computing', icon: 'terminal', description: 'A calculator, code runner, QR codes, GitHub repos, whois and web search.' },
+  [CommandCategory.Fun]: { label: 'Fun', icon: 'chat', description: 'Facts, jokes, pickup lines and other nonsense.' },
+  [CommandCategory.Bot]: { label: 'Bot', icon: 'bot', description: 'Help, updates, your account and bug reports.' },
+}
+
+/** Everything about a command besides its options. On a subcommand, it overrides the command's own. */
+export interface CommandMeta {
+  /** Longer explanation, for the website. Falls back to the slash command's description. */
+  help?: string
+  /** Example usage. Commands that have one are featured on the homepage. */
+  example?: string
+  /** Premium users only (shows 🔮 in /help). */
+  premium?: boolean
+  /** Needs a connected Tutla account (/connect). Defaults to true for premium commands. */
+  account?: boolean
+  /** Discord permissions, any one of which lets a member run this. Checked before the command runs. */
+  permissions?: readonly PermissionsString[]
+  /** Bot staff may run this without having `permissions`. */
+  staffBypass?: boolean
+}
+
+export interface Command extends CommandMeta {
   data: { name: string; toJSON(): unknown }
   scope: CommandScope
-  /** Mark true to restrict this command to premium users only (shows 🔮 in /help). */
-  premium?: boolean
-  /** Subcommand names restricted to premium users (for grouped commands like /photoshop). */
-  premiumSubcommands?: readonly string[]
+  category: CommandCategory
+  /** Overrides per subcommand, for grouped commands like /photoshop. */
+  subcommands?: Readonly<Record<string, CommandMeta>>
+  /** For bot staff only. The command checks the admin level itself; this is for display. */
+  staff?: boolean
   /** Skip the per-command checks (bot ban, ToS prompt, +1 XP) — for commands that had no check in the Python bot. */
   skipChecks?: boolean
   /** Per-user cooldown in seconds. */
   cooldown?: number
   execute(interaction: ChatInputCommandInteraction): Promise<void>
+  autocomplete?(interaction: AutocompleteInteraction): Promise<void>
+  /** Handles buttons whose custom ID starts with "<command name>:", even after a restart. */
+  button?(interaction: ButtonInteraction): Promise<void>
 }
+
+/** A command's metadata with the subcommand's own applied on top. */
+export function commandMeta(command: Command, subcommand?: string | null): CommandMeta {
+  const own = subcommand ? command.subcommands?.[subcommand] : undefined
+  const premium = own?.premium ?? command.premium ?? false
+  return {
+    help: own?.help ?? (subcommand ? undefined : command.help),
+    example: own?.example ?? (subcommand ? undefined : command.example),
+    premium,
+    account: own?.account ?? command.account ?? premium,
+    permissions: own?.permissions ?? command.permissions,
+    staffBypass: own?.staffBypass ?? command.staffBypass,
+  }
+}
+
+/** "ManageGuildExpressions" → "Manage Guild Expressions" */
+export const permissionLabel = (p: PermissionsString) =>
+  ({ ManageGuild: 'Manage Server', ModerateMembers: 'Timeout Members', ManageGuildExpressions: 'Manage Expressions' } as Partial<Record<PermissionsString, string>>)[p] ??
+  p.replace(/([a-z])([A-Z])/g, '$1 $2')

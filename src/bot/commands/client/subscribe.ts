@@ -1,9 +1,13 @@
 import { SlashCommandBuilder, InteractionContextType, PermissionFlagsBits, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
 import { AdminLevel, getAdminLevel } from '@/bot/utils/checks'
 
 export const scope = CommandScope.Global
+export const category = CommandCategory.Server
+export const help = 'Subscribes the current channel to the Tutla feed. Run it again to unsubscribe.'
+export const permissions = ['ManageGuild', 'ManageChannels'] as const
+export const staffBypass = true
 
 export const data = new SlashCommandBuilder()
   .setName('subscribe')

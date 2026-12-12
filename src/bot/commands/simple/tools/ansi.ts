@@ -6,9 +6,12 @@ import {
   ComponentType,
   type ChatInputCommandInteraction,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Tools
+export const help =
+  'Turns tagged text into a coloured Discord code block, with text colours, backgrounds and styles.'
 
 export const data = new SlashCommandBuilder()
   .setName('ansiformat')

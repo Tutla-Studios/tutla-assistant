@@ -1,5 +1,5 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { clip } from '@/bot/utils/http'
 
 const ROASTS: Record<string, string> = {
@@ -49,6 +49,8 @@ ardtyss@ [E]:touch()
 }
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Computing
+export const help = 'Roasts someone with a fake code error or snippet.'
 
 export const data = new SlashCommandBuilder()
   .setName('coderoast')

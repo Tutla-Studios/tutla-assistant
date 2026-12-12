@@ -8,12 +8,21 @@ import {
   ComponentType,
   type ChatInputCommandInteraction,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { ai } from '@/bot/utils/ai'
 import { addCoins } from '@/bot/utils/economy'
 import { clip, decodeHtml, fetchJson, pick } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Games
+export const account = true
+export const subcommands: Record<string, CommandMeta> = {
+  tictactoe: { help: 'Plays tic-tac-toe against the bot, one move per command. Win 100 coins.' },
+  connect4: { help: 'Plays connect 4 against the bot, one move per command. Win 100 coins.' },
+  trivia: { help: 'Asks a trivia question. You have 15 seconds: win 100 coins if right, lose 100 if wrong.', example: '/game trivia' },
+  infiniterps: { help: 'Plays rock paper scissors with any object you can think of, judged by AI.' },
+  infinitecraft: { help: 'Combines any two things into something new, using AI.' },
+}
 
 const moveOptions = (rows: number) => (s: import('discord.js').SlashCommandSubcommandBuilder) =>
   s

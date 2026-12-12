@@ -1,9 +1,11 @@
 import { SlashCommandBuilder, AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import sharp from 'sharp'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { CommandError, fetchBuffer } from '@/bot/utils/http'
 
 export const scope = CommandScope.Global
+export const category = CommandCategory.Image
+export const help = 'Converts an image to the .bruh format, or a .bruh file back to an image.'
 export const premium = true
 
 export const data = new SlashCommandBuilder()

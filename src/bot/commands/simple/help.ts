@@ -10,10 +10,12 @@ import {
   type ChatInputCommandInteraction,
   type StringSelectMenuInteraction,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { commands, type Command } from '@/bot/commands'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const help = 'Pages through every command inside Discord. Pass a command name to look up just that one.'
 
 export const data = new SlashCommandBuilder()
   .setName('help')

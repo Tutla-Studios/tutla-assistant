@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { ai } from '@/bot/utils/ai'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.AI
+export const help = 'Asks the AI a question and posts its reply.'
 export const premium = true
 
 export const data = new SlashCommandBuilder()

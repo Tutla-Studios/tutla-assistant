@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { BROWSER_UA, CommandError, fetchBuffer, fetchJson, randInt } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.AI
+export const help = 'Generates an image from a text prompt.'
 export const premium = true
 
 export const data = new SlashCommandBuilder()

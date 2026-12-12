@@ -1,9 +1,13 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { fetchLoggingChannel } from '@/bot/utils/feed'
 import { CommandError, randInt } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const help =
+  'Sends a bug report or suggestion to the developers. Spam and false reports can get you banned from the bot.'
+export const account = true
 
 export const data = new SlashCommandBuilder()
   .setName('report')

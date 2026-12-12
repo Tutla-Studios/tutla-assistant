@@ -7,9 +7,11 @@ import {
   ComponentType,
   type ChatInputCommandInteraction,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Info
+export const help = 'Searches Modrinth for Minecraft mods, or looks one up directly.'
 
 export const data = new SlashCommandBuilder()
   .setName('modrinth')

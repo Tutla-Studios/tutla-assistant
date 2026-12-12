@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { fetchBuffer } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Computing
+export const help = 'Makes a QR code from a link or any text.'
 
 export const data = new SlashCommandBuilder()
   .setName('qr')

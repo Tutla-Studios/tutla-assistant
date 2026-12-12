@@ -1,10 +1,13 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
 import { addCoins, getAccount } from '@/bot/utils/economy'
 import { pick, randInt } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Economy
+export const help =
+  "Tries to steal another user's coins. It fails 90% of the time and costs you 10% of yours. You need at least 10% of what they have."
 export const premium = true
 
 export const data = new SlashCommandBuilder()

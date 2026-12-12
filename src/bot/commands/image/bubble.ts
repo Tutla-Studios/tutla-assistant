@@ -1,10 +1,12 @@
 import path from 'node:path'
 import { SlashCommandBuilder, AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import sharp from 'sharp'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { ASSETS_DIR, readImage } from '@/bot/utils/images'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Image
+export const help = 'Puts a speech bubble on top of an image and returns it as a GIF.'
 
 export const data = new SlashCommandBuilder()
   .setName('bubble')

@@ -2,9 +2,11 @@ import {
   SlashCommandBuilder,
   type ChatInputCommandInteraction,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.User
+export const category = CommandCategory.Tools
+export const help = 'Ask a question and get a questionable answer.'
 
 export const data = new SlashCommandBuilder()
   .setName('8ball')

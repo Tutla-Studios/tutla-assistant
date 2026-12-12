@@ -11,11 +11,16 @@ import {
   type AudioPlayer,
   type VoiceConnection,
 } from '@discordjs/voice'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { CommandError } from '@/bot/utils/http'
 import { audioUrl, youtubeId } from '@/bot/utils/youtube'
 
 export const scope = CommandScope.Global
+export const category = CommandCategory.Music
+export const subcommands: Record<string, CommandMeta> = {
+  play: { help: 'Plays a YouTube video or audio link in a voice channel.', example: '/player play' },
+  stop: { help: 'Stops the music and leaves the voice channel.' },
+}
 export const premium = true
 
 export const data = new SlashCommandBuilder()

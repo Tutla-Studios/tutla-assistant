@@ -1,11 +1,18 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
 import { commands } from '@/bot/commands'
 import { clip } from '@/bot/utils/http'
 import { FONTS } from '@/bot/utils/images'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const subcommands: Record<string, CommandMeta> = {
+  premium_users: { help: 'Lists everyone who has Premium.' },
+  premium_commands: { help: 'Lists the commands that need Premium.' },
+  mods: { help: "Lists the bot's installed mods (plugins)." },
+  fonts: { help: 'Lists the fonts you can use with /photoshop text.' },
+}
 
 export const data = new SlashCommandBuilder()
   .setName('list')

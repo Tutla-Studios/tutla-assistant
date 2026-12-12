@@ -1,7 +1,10 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Tools
+export const help = 'Translates text from one language to another.'
+export const example = '/translate'
 
 export const data = new SlashCommandBuilder()
   .setName('translate')

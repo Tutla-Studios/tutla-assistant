@@ -3,9 +3,12 @@ import {
   AttachmentBuilder,
   type ChatInputCommandInteraction,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Tools
+export const help =
+  'Picks something at random: a number, a server member, an image, a profile picture or a burger.'
 
 export const data = new SlashCommandBuilder()
   .setName('random')

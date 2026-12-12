@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import pkg from '../../../../package.json'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const help = 'Shows which version of the bot is running.'
 export const skipChecks = true
 
 export const data = new SlashCommandBuilder()

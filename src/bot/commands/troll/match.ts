@@ -1,8 +1,11 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { flames } from './text'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Fun
+export const help =
+  'Plays FLAMES on two usernames to see if they are friends, lovers, enemies or something else.'
 
 export const data = new SlashCommandBuilder()
   .setName('match')

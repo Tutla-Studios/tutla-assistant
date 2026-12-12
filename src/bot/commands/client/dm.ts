@@ -1,7 +1,9 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Tools
+export const help = 'Sends a user a direct message from the bot.'
 export const premium = true
 
 export const data = new SlashCommandBuilder()

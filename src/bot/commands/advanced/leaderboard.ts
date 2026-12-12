@@ -1,8 +1,13 @@
 import { SlashCommandBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
 
 export const scope = CommandScope.Global
+export const category = CommandCategory.Economy
+export const subcommands: Record<string, CommandMeta> = {
+  coins: { help: 'Shows the users with the most coins.', example: '/leaderboard coins' },
+  xp: { help: 'Shows the users with the most XP.' },
+}
 
 export const data = new SlashCommandBuilder()
   .setName('leaderboard')

@@ -1,7 +1,9 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Tools
+export const help = 'Posts a guide to asking good questions, for people who should have searched first.'
 
 export const data = new SlashCommandBuilder()
   .setName('brain')

@@ -1,7 +1,9 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.User
+export const category = CommandCategory.Tools
+export const help = 'Makes a short link out of a long one.'
 
 export const data = new SlashCommandBuilder()
   .setName('urlshortner')

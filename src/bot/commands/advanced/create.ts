@@ -7,9 +7,16 @@ import {
   type OverwriteResolvable,
   type SlashCommandSubcommandBuilder,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 
 export const scope = CommandScope.Global
+export const category = CommandCategory.Server
+export const subcommands: Record<string, CommandMeta> = {
+  textchannel: { help: 'Creates a text channel, with optional emoji and role access.', permissions: ['ManageChannels'] },
+  category: { help: 'Creates a channel category, with optional emoji and role access.', permissions: ['ManageChannels'] },
+  voicechannel: { help: 'Creates a voice channel.', permissions: ['ManageChannels'] },
+  emoji: { help: 'Adds a custom emoji or sticker to the server.', permissions: ['ManageGuildExpressions'] },
+}
 
 function withAccessOptions(s: SlashCommandSubcommandBuilder, what: string) {
   return s

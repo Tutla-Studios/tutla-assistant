@@ -1,9 +1,12 @@
 import { SlashCommandBuilder, AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { fontPath, readImage } from '@/bot/utils/images'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Image
+export const help = 'Adds a meme caption to an image.'
+export const example = '/caption'
 
 export const data = new SlashCommandBuilder()
   .setName('caption')

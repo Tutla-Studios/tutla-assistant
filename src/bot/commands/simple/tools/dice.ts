@@ -1,9 +1,11 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { addCoins, hasCoins } from '@/bot/utils/economy'
 import { randInt } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Tools
+export const help = 'Rolls a six-sided die. Bet coins and a matching roll pays four times your bet.'
 
 export const data = new SlashCommandBuilder()
   .setName('dice')

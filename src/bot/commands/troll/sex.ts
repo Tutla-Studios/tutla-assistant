@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { guessGender } from './scraped'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Fun
+export const help = "Guesses a user's gender from their name."
 
 export const data = new SlashCommandBuilder()
   .setName('sex')

@@ -1,7 +1,9 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.User
+export const category = CommandCategory.Tools
+export const help = 'Turns a custom emoji into a link you can paste anywhere on Discord.'
 
 export const data = new SlashCommandBuilder()
   .setName('emoji')

@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, EmbedBuilder, Colors, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { rapidApi } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Info
+export const help = "Shows an Instagram user's profile info."
 
 export const data = new SlashCommandBuilder()
   .setName('instagram')

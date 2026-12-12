@@ -1,9 +1,11 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction, type Message } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { fetchLoggingChannel } from '@/bot/utils/feed'
 import { CommandError, clip } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const help = 'Lists recently reported bugs and suggestions.'
 
 export const data = new SlashCommandBuilder()
   .setName('bugs')

@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { clip, fetchText } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const help = 'Shows what changed in recent versions of the bot.'
 export const skipChecks = true
 
 export const data = new SlashCommandBuilder()

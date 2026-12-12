@@ -7,9 +7,18 @@ import {
   type ChatInputCommandInteraction,
   type Message,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 
 export const scope = CommandScope.Global
+export const category = CommandCategory.Server
+export const subcommands: Record<string, CommandMeta> = {
+  kick: { help: 'Kicks a member. Your highest role must be above theirs.', permissions: ['KickMembers'] },
+  ban: { help: 'Bans a member. Your highest role must be above theirs.', permissions: ['BanMembers'] },
+  purge: { help: 'Bulk-deletes up to 100 recent messages. You can skip a user or target only one.', example: '/admin purge', permissions: ['ManageMessages'] },
+  role: { help: 'Gives a member a role. Your highest role must be above theirs.', permissions: ['ManageRoles'] },
+  timeout: { help: 'Times a member out for up to 28 days. Your highest role must be above theirs.', permissions: ['ModerateMembers'] },
+  delete: { help: 'Deletes a channel, forum or role.', permissions: ['ManageChannels'] },
+}
 
 export const data = new SlashCommandBuilder()
   .setName('admin')

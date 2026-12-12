@@ -1,9 +1,11 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { AttachmentBuilder } from 'discord.js'
 import { fetchBuffer, randInt } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Fun
+export const help = 'Posts a random picture of a "furry" (a real fox).'
 
 export const data = new SlashCommandBuilder()
   .setName('furry')

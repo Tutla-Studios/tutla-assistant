@@ -1,7 +1,9 @@
 import { SlashCommandBuilder, InteractionContextType, Guild, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.Global
+export const category = CommandCategory.Info
+export const help = 'Shows information about this server, or another one by invite or ID.'
 
 export const data = new SlashCommandBuilder()
   .setName('server')

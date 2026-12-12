@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, MessageFlags, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { isPremium } from '@/bot/utils/checks'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const help = 'Checks whether you, or another user, have Premium.'
 export const skipChecks = true
 
 export const data = new SlashCommandBuilder()

@@ -1,10 +1,19 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
 import { AdminLevel, getAdminLevel } from '@/bot/utils/checks'
 import { recentLogs } from '@/bot/utils/logs'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const staff = true
+export const subcommands: Record<string, CommandMeta> = {
+  log: { help: "Shows the bot's recent logs." },
+  shell: { help: 'Runs a maintenance action on the bot.' },
+  premium: { help: 'Gives a user Premium, or takes it away.' },
+  ban: { help: 'Bans a user from using the bot, or unbans them.' },
+  edit: { help: "Changes a user's stored data, such as coins or XP." },
+}
 // Panel commands do their own admin-level checks and must work even for bot-banned/ToS-less owners.
 export const skipChecks = true
 

@@ -6,10 +6,13 @@ import {
   ActionRowBuilder,
   type ChatInputCommandInteraction,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { rapidApi } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.AI
+export const help = 'Opens a box to paste text into, then tells you whether it looks AI-written.'
+export const account = true
 
 export const data = new SlashCommandBuilder()
   .setName('detectai')

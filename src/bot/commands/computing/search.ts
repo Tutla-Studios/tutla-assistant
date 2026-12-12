@@ -1,9 +1,11 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import * as cheerio from 'cheerio'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { clip, fetchJson, fetchText } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Computing
+export const help = 'Searches DuckDuckGo, Wikipedia, Wikimedia, the Tutla website, or universities by country.'
 
 export const data = new SlashCommandBuilder()
   .setName('search')

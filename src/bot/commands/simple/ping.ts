@@ -1,7 +1,9 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '../types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const help = 'Checks whether the bot is online and responding.'
 
 export const data = new SlashCommandBuilder()
   .setName('ping')

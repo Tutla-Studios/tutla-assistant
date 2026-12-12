@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { buildAddBotRow } from './help'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Bot
+export const help = 'Gives you the links to add the bot to your account or server.'
 export const skipChecks = true
 
 export const data = new SlashCommandBuilder()

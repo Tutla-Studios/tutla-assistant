@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { state } from '@/bot/state'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Fun
+export const help = 'Shows the question of the day.'
 
 export const data = new SlashCommandBuilder()
   .setName('qotd')

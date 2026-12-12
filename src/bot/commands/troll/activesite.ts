@@ -1,9 +1,11 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { MessageFlags } from 'discord.js'
 import { isPremium } from '@/bot/utils/checks'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Fun
+export const help = "Jokingly reveals a user's most visited site."
 
 export const data = new SlashCommandBuilder()
   .setName('activesite')

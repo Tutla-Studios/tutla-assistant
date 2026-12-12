@@ -2,10 +2,13 @@ import {
   SlashCommandBuilder,
   type ChatInputCommandInteraction,
 } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import {state} from '@/bot/state'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Tools
+export const help = 'Marks you as away with a status message. Run it again to come back.'
+export const example = '/afk'
 
 export const data = new SlashCommandBuilder()
   .setName('afk')

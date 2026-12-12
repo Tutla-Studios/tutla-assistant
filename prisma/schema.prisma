@@ -89,13 +89,59 @@ model DiscordUser {
   @@map("discord_user")
 }
 
-/// Channels subscribed to the Tutla feed (/subscribe).
-model FeedSubscription {
-  channelId String   @id
-  guildId   String?
+/// Local copy of a Tutla account that has signed in here, with the Discord account connected to it.
+/// The account site is the source of truth; src/lib/account.ts refreshes this (cached in Redis).
+model TutlaAccount {
+  /// User ID on account.tutla.net
+  id               String  @id
+  username         String
+  name             String
+  avatarUrl        String?
+  premiumTier      Int     @default(0)
+  permissionLevel  Int     @default(0)
+  /// Null when no Discord account is connected.
+  discordId        String? @unique
+  discordUsername  String?
+  discordAvatarUrl String?
+  syncedAt         DateTime @default(now())
+
+  teams ServerTeamMember[]
+
+  @@map("tutla_account")
+}
+
+/// One configured setting of a Discord server. Keys are defined in src/bot/settings.
+model ServerSetting {
+  guildId   String
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([guildId, key])
+  @@index([key])
+  @@map("server_setting")
+}
+
+/// Tutla accounts allowed to change a server's settings, besides its Discord admins.
+model ServerTeamMember {
+  guildId   String
+  accountId String
+  account   TutlaAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@id([guildId, accountId])
+  @@index([accountId])
+  @@map("server_team_member")
+}
+
+/// Release notes shown by /changelog. Added with /panel changelog.
+model ChangelogEntry {
+  id        Int      @id @default(autoincrement())
+  version   String
+  body      String
   createdAt DateTime @default(now())
 
-  @@map("feed_subscription")
+  @@map("changelog_entry")
 }
 
 /// Small persisted key/value settings for the bot (e.g. the question of the day).

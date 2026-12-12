@@ -1,10 +1,15 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
 import { getAccount } from '@/bot/utils/economy'
 import { randInt } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Economy
+export const help =
+  'Claims free coins and XP every 12 hours. Premium users get a bonus, and there is a 0.01% jackpot.'
+export const example = '/daily'
+export const account = true
 export const cooldown = 60
 
 export const data = new SlashCommandBuilder()

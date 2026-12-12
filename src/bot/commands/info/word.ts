@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { clip, fetchJson } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Info
+export const help = 'Shows definitions, examples and synonyms for a word.'
 
 export const data = new SlashCommandBuilder()
   .setName('word')

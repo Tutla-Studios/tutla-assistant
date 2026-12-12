@@ -1,8 +1,10 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandScope } from '@/bot/commands/types'
+import { CommandCategory, CommandScope } from '@/bot/commands/types'
 import { clip } from '@/bot/utils/http'
 
 export const scope = CommandScope.All
+export const category = CommandCategory.Computing
+export const help = 'Encodes text to Base64, or decodes it back.'
 
 export const data = new SlashCommandBuilder()
   .setName('base64')
