@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandCategory, CommandScope, commandMeta, type CommandMeta } from '@/bot/commands/types'
 import { prisma } from '@/lib/prisma'
+import { ASSISTANT_PREMIUM_ENTITLEMENT } from '@/lib/premium'
 import { commands } from '@/bot/commands'
 import { clip } from '@/bot/utils/http'
 import { FONTS } from '@/bot/utils/images'
@@ -46,7 +47,10 @@ export async function execute(ctx: ChatInputCommandInteraction) {
     case 'premium_users': {
       const [given, linked] = await Promise.all([
         prisma.discordUser.findMany({ where: { premium: true }, select: { id: true } }),
-        prisma.tutlaAccount.findMany({ where: { premiumTier: { gt: 0 }, discordId: { not: null } }, select: { discordId: true } }),
+        prisma.tutlaAccount.findMany({
+          where: { discordId: { not: null }, OR: [{ premiumTier: { gt: 0 } }, { entitlements: { has: ASSISTANT_PREMIUM_ENTITLEMENT } }] },
+          select: { discordId: true },
+        }),
       ])
       const ids = [...new Set([...given.map((u) => u.id), ...linked.map((a) => a.discordId)])]
       const body = ids.length ? ids.map((id) => `- <@${id}>`).join('\n') : 'None yet.'

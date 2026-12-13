@@ -20,6 +20,8 @@ export interface LinkedAccount {
   avatarUrl: string | null
   premiumTier: number
   permissionLevel: number
+  /** Keys the account holds through the Tutla Shop, such as "assistant_premium". */
+  entitlements: string[]
   discord: { id: string; username: string | null; avatarUrl: string | null } | null
 }
 
@@ -36,7 +38,7 @@ export interface UserGuild {
 }
 
 interface LookupResult {
-  user: Omit<LinkedAccount, 'discord'> & { suspended: boolean }
+  user: Omit<LinkedAccount, 'discord' | 'entitlements'> & { suspended: boolean; entitlements?: string[] }
   discord: (NonNullable<LinkedAccount['discord']> & { guilds?: UserGuild[] | null }) | null
 }
 
@@ -110,6 +112,7 @@ async function store(by: LookupBy, result: LookupResult | null): Promise<{ accou
     avatarUrl: user.avatarUrl,
     premiumTier: user.premiumTier,
     permissionLevel: user.permissionLevel,
+    entitlements: Array.isArray(user.entitlements) ? user.entitlements.filter((e) => typeof e === 'string') : [],
     discord: discord && { id: discord.id, username: discord.username, avatarUrl: discord.avatarUrl },
   }
 
@@ -131,6 +134,7 @@ async function store(by: LookupBy, result: LookupResult | null): Promise<{ accou
     avatarUrl: account.avatarUrl,
     premiumTier: account.premiumTier,
     permissionLevel: account.permissionLevel,
+    entitlements: account.entitlements,
     discordId: discord?.id ?? null,
     discordUsername: discord?.username ?? null,
     discordAvatarUrl: discord?.avatarUrl ?? null,
@@ -153,6 +157,7 @@ async function stored(by: LookupBy): Promise<LinkedAccount> {
     avatarUrl: row.avatarUrl,
     premiumTier: row.premiumTier,
     permissionLevel: row.permissionLevel,
+    entitlements: row.entitlements,
     discord: row.discordId
       ? { id: row.discordId, username: row.discordUsername, avatarUrl: row.discordAvatarUrl }
       : null,

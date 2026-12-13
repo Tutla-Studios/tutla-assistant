@@ -18,6 +18,9 @@ export const data = new SlashCommandBuilder()
   .setDescription('Tutla Assistance daily')
 
 const COOLDOWN_MS = 12 * 60 * 60 * 1000
+/** What Tutla Premium adds to every /daily. Also shown on the website's Premium page. */
+export const PREMIUM_DAILY_XP = 1500
+export const PREMIUM_DAILY_COINS = 2000
 
 export async function execute(ctx: ChatInputCommandInteraction) {
   const account = await getAccount(ctx.user.id)
@@ -36,8 +39,8 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   let coins = 100 + randInt(1, 1000)
   const premium = await isPremium(ctx.user.id)
   if (premium) {
-    xp += 1500
-    coins += 2000
+    xp += PREMIUM_DAILY_XP
+    coins += PREMIUM_DAILY_COINS
   }
   const jackpot = randInt(1, 10000) === 1 ? 99999 : 0
 
@@ -47,7 +50,7 @@ export async function execute(ctx: ChatInputCommandInteraction) {
   })
 
   let msg = `> **Your daily:**\n> XP: ${xp}\n> Coins: ${coins}`
-  if (premium) msg += '\n> Bonus: 1500 XP & 2000 coins for Tutla Premium'
+  if (premium) msg += `\n> Bonus: ${PREMIUM_DAILY_XP} XP & ${PREMIUM_DAILY_COINS} coins for Tutla Premium`
   if (jackpot) msg += '\n:peach: **BY RARE LUCK (0.01% chance) YOU GOT +99999 COINS** :peach:'
   await ctx.reply(msg)
 }

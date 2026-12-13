@@ -16,6 +16,7 @@ export function SiteNavbar({ clientId }: { clientId: string }) {
       links={[
         { label: 'Features', href: '/features' },
         { label: 'Commands', href: '/commands' },
+        { label: 'Premium', href: '/premium' },
         { label: 'Add', href: '/#add' },
         { label: 'FAQ', href: '/#faq' },
         { label: 'Dashboard', href: '/dashboard' },
@@ -33,6 +34,7 @@ export function SiteNavbar({ clientId }: { clientId: string }) {
 const PAGES = [
   ...FEATURES.map((f) => ({ label: f.name, href: `/features/${f.slug}` })),
   { label: 'Commands', href: '/commands' },
+  { label: 'Premium', href: '/premium' },
   { label: 'Guides', href: '/guides' },
 ]
 
