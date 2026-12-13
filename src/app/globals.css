@@ -17,6 +17,14 @@
   .tutla-sidebar.server-nav { position: static; flex-direction: row; gap: 4px; padding: 8px; max-height: none; }
 }
 
+/* The eyes of <Logo blink>: one blink, then a double one. */
+.logo-blink { transform-box: fill-box; transform-origin: center; animation: logo-blink 7s ease-in-out infinite; }
+@keyframes logo-blink {
+  0%, 40%, 43%, 90%, 93%, 96%, 100% { transform: none; }
+  41.5%, 91.5%, 94.5% { transform: scaleY(0.08); }
+}
+@media (prefers-reduced-motion: reduce) { .logo-blink { animation: none; } }
+
 /* ── Small screens ─────────────────────────────────────────────
    Components of the design system have inline styles, so changing one here needs !important. */
 
