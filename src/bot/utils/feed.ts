@@ -7,7 +7,7 @@ import { FEED_CHANNEL } from '@/bot/settings'
 const QOTD_KEY = 'qotd'
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** Channel used for bug reports and as the source of the question of the day. */
+/** The source of the question of the day. */
 export function loggingChannelId(): string | undefined {
   return process.env.LOGGING_CHANNEL_ID || undefined
 }

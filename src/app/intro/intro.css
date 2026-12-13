@@ -1,0 +1,92 @@
+/* The intro of the homepage. It is light, unlike the rest of the site. How things move is in ./stage.ts. */
+.intro {
+  --pad: max(22px, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed; inset: 0; z-index: 100; height: 100dvh; overflow: hidden; overscroll-behavior: none;
+  background: linear-gradient(#faf8f2, #f4efe0); color: #332217; font-family: var(--font-mono);
+}
+html:has(.intro:not([data-phase])) { overflow: hidden; }
+/* He opens up, and the page is behind him. */
+.intro[data-phase] { background: none; pointer-events: none; }
+.intro[data-phase] > :not(.intro-stage) { display: none; }
+.intro[data-phase='fade'] { opacity: 0; transition: opacity 0.3s; background: #f4efe0; }
+/* A link to a part of the page goes there right away. */
+html:has(:target) .intro:not([data-ready]) { display: none; }
+.intro:not([data-ready]) .intro-stage { visibility: hidden; }
+
+.intro[data-leaving] .intro-track, .intro[data-leaving] .bottom { pointer-events: none; }
+
+/* ── The ground ── */
+.intro-ground { position: absolute; inset: var(--ground, 78%) 0 0; }
+.intro-ground > div { position: absolute; inset: -34px -600px 0 0; will-change: transform; }
+.intro-ground > div::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: 60px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='60'%3E%3Cpath d='M0 30C100-6 200-6 300 30S500 66 600 30V60H0Z' fill='%23eadfc6'/%3E%3C/svg%3E") repeat-x;
+}
+.intro-ground > div::after { content: ''; position: absolute; inset: 59px 0 0; background: #eadfc6; }
+.intro-ground > div + div { top: -8px; }
+.intro-ground > div + div::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='60'%3E%3Cpath d='M0 30C100 4 200 4 300 30S500 56 600 30V60H0Z' fill='%23e2d4b3'/%3E%3C/svg%3E"); }
+.intro-ground > div + div::after { background: #e2d4b3; }
+
+/* ── The pages: text left, him right ── */
+.intro-track { position: absolute; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; scroll-behavior: auto; outline: none; }
+.intro-track::-webkit-scrollbar { display: none; }
+.intro-page { position: relative; flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.intro-text { position: absolute; left: max(var(--pad), 6vw, 50vw - 780px); top: 46%; width: min(37vw, 620px); translate: 0 -50%; }
+.intro-text h2 { margin: 0 0 0.45em; font-size: clamp(1.7rem, 3.7vw, 4rem); font-weight: 800; line-height: 1.08; letter-spacing: -0.04em; text-wrap: balance; }
+.intro-text p { margin: 0; color: #5f442f; font-size: clamp(0.95rem, 1.35vw, 1.3rem); line-height: 1.6; text-wrap: pretty; }
+.intro-page:first-child h2 { animation: intro-in 0.7s 0.1s var(--ease-spring) both; }
+.intro-page:first-child p { animation: intro-in 0.7s 1.7s var(--ease-spring) both; }
+@keyframes intro-in { from { opacity: 0; transform: translateY(22px); } }
+
+.intro-stage { position: absolute; left: max(43vw, 50vw - 140px); right: max(var(--pad), 50vw - 860px); top: 68px; bottom: 76px; pointer-events: none; }
+.intro-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.intro-stage text { font-family: var(--font-mono); }
+.intro-stage .live-cursor { transition: none; z-index: 1; }
+.intro-stage .live-cursor > svg { width: 25px; height: 28px; }
+.live-name { position: absolute; left: 19px; top: 20px; padding: 2px 8px; border-radius: 4px 10px 10px; background: var(--live); color: #faf8f2; font: 700 0.75rem var(--font-mono); white-space: nowrap; }
+
+/* ── The controls ── */
+.intro-bar { position: absolute; z-index: 1; left: max(var(--pad), 6vw, 50vw - 780px); right: max(var(--pad), 6vw, 50vw - 780px); display: flex; align-items: center; justify-content: space-between; gap: 16px; pointer-events: none; }
+.intro-bar > * { pointer-events: auto; }
+.intro-bar.top { top: max(14px, env(safe-area-inset-top)); }
+.intro-bar.bottom { bottom: max(18px, env(safe-area-inset-bottom)); }
+.intro-brand { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; }
+.intro-brand span { color: #755237; font-size: 0.8rem; font-weight: 400; }
+.intro button { min-height: 44px; cursor: pointer; border: 0; background: none; color: inherit; font: 700 0.84rem var(--font-mono); }
+.intro button:focus-visible { outline: 2.5px solid #91653d; outline-offset: 2px; }
+.intro-skip { padding: 0 16px; margin-right: -16px; border-radius: 11px; }
+.intro-skip:hover { background: rgba(51, 34, 23, 0.08); }
+.intro .intro-next { min-width: 118px; padding: 0 22px; border-radius: 12px; background: #332217; color: #faf8f2; transition: background 0.2s, transform 0.2s; }
+.intro-next:hover { background: #4a3323; transform: translateY(-2px); }
+.intro-dots { display: flex; margin-left: -8px; }
+.intro .intro-dots button { width: 26px; display: grid; place-items: center; padding: 0; }
+.intro-dots i { width: 9px; height: 9px; border-radius: 9px; background: #332217; opacity: 0.28; transition: width 0.3s, opacity 0.3s; }
+.intro-dots [aria-current] i { width: 22px; opacity: 1; }
+
+/* ── Upright screens: him on top, the text below ── */
+@media (max-aspect-ratio: 1/1) {
+  .intro { --stage: min(84vw, 52dvh); --from: calc(62px + max(0px, (100dvh - var(--stage) - 350px) * 0.4)); }
+  /* A little wider than the screen: there is nothing at its edges. */
+  .intro-stage { left: -12px; right: -12px; top: var(--from); bottom: auto; height: var(--stage); }
+  .intro-text { top: calc(var(--from) + var(--stage) + 2.5dvh); left: var(--pad); right: var(--pad); width: auto; max-width: 620px; margin-inline: auto; translate: none; text-align: center; }
+  .intro-text h2 { font-size: clamp(1.45rem, 6.4vw, 3rem); }
+  .intro-text p { font-size: clamp(0.88rem, 3.6vw, 1.2rem); line-height: 1.5; }
+  .intro-bar { left: var(--pad); right: var(--pad); }
+}
+@media (max-width: 560px), (max-height: 500px) {
+  .intro .intro-dots button { width: 19px; }
+  .intro-dots i { width: 7px; height: 7px; }
+  .intro-dots [aria-current] i { width: 15px; }
+  .intro .intro-next { min-width: 0; }
+  .intro [data-extra], .intro [data-visitor]:not([data-visitor$='-0']) { display: none !important; }
+  .live-name { font-size: 0.6rem; }
+}
+/* A phone on its side. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .intro-stage { top: 34px; bottom: 34px; }
+  .intro-text h2 { font-size: clamp(1.2rem, 3.4vw, 1.8rem); }
+  .intro-text p { font-size: 0.84rem; line-height: 1.45; }
+  .intro-bar.top { top: 4px; }
+  .intro-bar.bottom { bottom: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .intro * { animation: none !important; } }

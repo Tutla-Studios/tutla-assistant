@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers'
 import { connection } from 'next/server'
 import { getGuides } from '@/lib/guides'
 import { pageMeta, SITE_NAME } from '@/lib/seo'
@@ -5,6 +6,7 @@ import { premiumUrl, siteUrl } from '@/lib/urls'
 import { getCatalog, getCategories } from './commands/catalog'
 import { CATEGORIES, CommandCategory } from '@/bot/commands/types'
 import Home from './home'
+import { COOKIE } from './intro/cookie'
 import { JsonLd } from './json-ld'
 import { DISCORD, GITHUB } from './links'
 
@@ -45,6 +47,7 @@ export default async function Page() {
     <>
       <JsonLd data={structuredData()} />
       <Home
+        intro={!(await cookies()).has(COOKIE)}
         clientId={process.env.DISCORD_CLIENT_ID ?? ''}
         categories={getCategories(catalog).sort((a, b) => rank(a.label) - rank(b.label))}
         commandCount={isPublic.length}

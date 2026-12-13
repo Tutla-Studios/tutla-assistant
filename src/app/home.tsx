@@ -1,6 +1,6 @@
 'use client'
 
-import type { CSSProperties, ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   Button,
   Chip,
@@ -18,6 +18,9 @@ import {
   IconVariable, NamedIcon,
 } from './icons'
 import { ChatScene, EmbedScene, FormScene, LevelScene, MusicScene, StudioScene, TicketScene } from './home-previews'
+import { Intro } from './intro/intro'
+import { COOKIE } from './intro/cookie'
+import { setCovered } from './live/motion'
 import { PageCursors, PauseButton } from './live/page-cursors'
 import { Typed, Words } from './live/text'
 import './live/live.css'
@@ -186,6 +189,8 @@ const FAQ = [
 ]
 
 export interface HomeProps {
+  /** Whether to start with the intro. */
+  intro: boolean
   clientId: string
   categories: CategoryEntry[]
   highlights: { cmd: string; desc: string; premium: boolean }[]
@@ -201,12 +206,24 @@ function Headline() {
   return <><span style={{ color: 'var(--text-gold-soft)' }}>{typed}</span><CursorBlink /></>
 }
 
-export default function Home({ clientId, categories, highlights, commandCount, premiumCommands, premiumUrl, guides }: HomeProps) {
+export default function Home({ intro, clientId, categories, highlights, commandCount, premiumCommands, premiumUrl, guides }: HomeProps) {
   useReveal()
   const { primaryHref, inviteServer } = inviteLinks(clientId)
+  // `opening` is when the page can be seen, but he is still in front of it. Somebody who comes back with the
+  // back button can get a page from before they saw the intro, so look at the cookie again.
+  const [introState, setIntroState] = useState<'on' | 'opening' | 'off'>(() => (intro && !(typeof document !== 'undefined' && document.cookie.includes(`${COOKIE}=1`)) ? 'on' : 'off'))
+  const covered = introState === 'on'
+  const onCovered = useCallback(() => setIntroState('opening'), [])
+  const onDone = useCallback(() => setIntroState('off'), [])
+  useLayoutEffect(() => {
+    setCovered(covered)
+    return () => setCovered(false)
+  }, [covered])
 
   return (
     <>
+      {introState !== 'off' && <Intro onCovered={onCovered} onDone={onDone} />}
+      <div inert={covered} style={{ display: 'contents' }}>
       <SiteNavbar clientId={clientId} />
 
       <main style={{ flex: 1, position: 'relative', zIndex: 1, paddingTop: 80 }}>
@@ -415,6 +432,7 @@ export default function Home({ clientId, categories, highlights, commandCount, p
       <PauseButton />
 
       <SiteFooter />
+      </div>
     </>
   )
 }

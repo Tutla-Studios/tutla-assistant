@@ -3,19 +3,30 @@ import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react
 // Whether things on the homepage move: not when the visitor paused them, or asked their device for less motion.
 
 let paused = false
+let covered = false
 const listeners = new Set<() => void>()
+
+function update() {
+  document.documentElement.classList.toggle('live-paused', paused || covered)
+  listeners.forEach((tell) => tell())
+}
 
 export function togglePaused() {
   paused = !paused
-  document.documentElement.classList.toggle('live-paused', paused)
-  listeners.forEach((tell) => tell())
+  update()
+}
+
+/** While the intro is in front of the page, everything waits. */
+export function setCovered(value: boolean) {
+  covered = value
+  update()
 }
 
 const onPause = (tell: () => void) => {
   listeners.add(tell)
   return () => void listeners.delete(tell)
 }
-export const usePaused = () => useSyncExternalStore(onPause, () => paused, () => false)
+export const usePaused = () => useSyncExternalStore(onPause, () => paused || covered, () => false)
 
 const REDUCED = '(prefers-reduced-motion: reduce)'
 const onReduced = (tell: () => void) => {
