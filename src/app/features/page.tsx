@@ -21,7 +21,7 @@ export default async function Page() {
       <PageTitle intro="One bot for your whole server. Set it up on the web, and use it in Discord.">Features</PageTitle>
       <AddButtons />
       <div style={{ ...grid(290), marginTop: 32 }}>
-        {FEATURES.map((f) => <Card key={f.slug} title={f.title} href={`/features/${f.slug}`}>{CONTENT[f.slug].intro}</Card>)}
+        {FEATURES.map((f) => <Card key={f.slug} title={f.name} href={`/features/${f.slug}`}>{CONTENT[f.slug].intro}</Card>)}
       </div>
     </Shell>
   )

@@ -65,7 +65,7 @@ export default async function Page({ params }: PageProps<'/commands/[name]'>) {
 
       {feature && (
         <Block title="Part of">
-          <div style={grid(400)}><Card title={feature.title} href={`/features/${feature.slug}`}>{CONTENT[feature.slug].intro}</Card></div>
+          <div style={grid(400)}><Card title={feature.name} href={`/features/${feature.slug}`}>{CONTENT[feature.slug].intro}</Card></div>
         </Block>
       )}
 

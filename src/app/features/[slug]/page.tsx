@@ -83,7 +83,7 @@ export default async function Page({ params }: PageProps<'/features/[slug]'>) {
 
       <Block title="More features">
         <div style={grid(290)}>
-          {related.map((other) => <Card key={other} title={FEATURES.find((f) => f.slug === other)!.title} href={`/features/${other}`}>{CONTENT[other].intro}</Card>)}
+          {related.map((other) => <Card key={other} title={FEATURES.find((f) => f.slug === other)!.name} href={`/features/${other}`}>{CONTENT[other].intro}</Card>)}
         </div>
       </Block>
       {Scene && <PauseButton />}
