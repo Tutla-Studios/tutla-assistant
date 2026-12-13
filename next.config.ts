@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   // @tutla/design ships TypeScript source with "use client" directives.
   transpilePackages: ["@tutla/design"],
   serverExternalPackages: [

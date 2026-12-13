@@ -66,7 +66,7 @@ function commandify(name: string, description: string, options: RawOption[] = []
   return line
 }
 
-/** Render a command; grouped commands (/admin, /photoshop…) get a heading plus one line per subcommand. */
+/** Render a command; grouped commands (/admin, /studio…) get a heading plus one line per subcommand. */
 function describeCommand(cmd: Command): string {
   const json = cmd.data.toJSON() as RawCommand
   const subs = (json.options ?? []).filter((o) => o.type === SUBCOMMAND || o.type === SUBCOMMAND_GROUP)
@@ -191,7 +191,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
       await interaction.reply({ content: `Command "${commandName}" not found.`, ephemeral: true })
       return
     }
-    // Big groups like /photoshop are longer than a message, but fit in an embed.
+    // Big groups like /studio are longer than a message, but fit in an embed.
     await interaction.reply({ embeds: [new EmbedBuilder().setDescription(clip(describeCommand(cmd), 4096)).setColor(BRAND)], ephemeral: true })
     return
   }

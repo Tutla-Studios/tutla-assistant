@@ -1,16 +1,37 @@
 import { connection } from 'next/server'
-import { premiumUrl } from '@/lib/urls'
+import { getGuides } from '@/lib/guides'
+import { pageMeta, SITE_NAME } from '@/lib/seo'
+import { premiumUrl, siteUrl } from '@/lib/urls'
 import { getCatalog, getCategories } from './commands/catalog'
 import { CATEGORIES, CommandCategory } from '@/bot/commands/types'
 import Home from './home'
+import { JsonLd } from './json-ld'
+import { DISCORD, GITHUB } from './links'
 
 /** The commands that show best what the bot can do, in this order. The rest is on /commands. */
 const FEATURED = [
-  'photoshop open', 'player play', 'game infinitecraft', 'ai', 'image', 'game infiniterps',
+  'studio open', 'player play', 'game infinitecraft', 'ai', 'image', 'game infiniterps',
   'embed create', 'giveaway start', 'program', 'translate', 'convert', 'time',
 ]
 /** Likewise for the categories. Others come after these. */
 const FIRST = [CommandCategory.Music, CommandCategory.Image, CommandCategory.AI, CommandCategory.Games, CommandCategory.Server, CommandCategory.Economy].map((c) => CATEGORIES[c].label)
+
+const DESCRIPTION = 'A free, open source Discord bot for your server: tickets, applications, levels, moderation, giveaways and image editing. Set it up on a web dashboard.'
+
+export const metadata = pageMeta({ title: 'Tutla Assistant: Free Discord Bot for Tickets, Levels and More', description: DESCRIPTION, path: '/', absolute: true, ownImage: true })
+
+const structuredData = () => ({
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'Organization', '@id': 'https://tutla.net/#organization', name: 'Tutla', url: 'https://tutla.net', sameAs: [DISCORD, 'https://github.com/Tutla-Studios'] },
+    { '@type': 'WebSite', '@id': `${siteUrl()}/#website`, name: SITE_NAME, url: siteUrl(), publisher: { '@id': 'https://tutla.net/#organization' } },
+    {
+      '@type': 'SoftwareApplication', '@id': `${siteUrl()}/#app`, name: SITE_NAME, url: siteUrl(), description: DESCRIPTION,
+      applicationCategory: 'CommunicationApplication', operatingSystem: 'Discord', image: `${siteUrl()}/opengraph-image`, sameAs: GITHUB,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, author: { '@id': 'https://tutla.net/#organization' },
+    },
+  ],
+})
 
 export default async function Page() {
   // Render per request so DISCORD_CLIENT_ID (only set at runtime, e.g. in Docker) is available.
@@ -19,14 +40,19 @@ export default async function Page() {
   const isPublic = catalog.filter((c) => !c.staff)
   const featured = FEATURED.flatMap((name) => isPublic.find((c) => c.name === name) ?? [])
   const rank = (label: string) => (FIRST.includes(label) ? FIRST.indexOf(label) : FIRST.length)
+  const guides = await getGuides()
   return (
-    <Home
-      clientId={process.env.DISCORD_CLIENT_ID ?? ''}
-      categories={getCategories(catalog).sort((a, b) => rank(a.label) - rank(b.label))}
-      commandCount={isPublic.length}
-      highlights={featured.map((c) => ({ cmd: c.example ?? `/${c.name}`, desc: c.explanation, premium: c.premium }))}
-      premiumCommands={[...new Set(isPublic.filter((c) => c.premium).map((c) => c.name.split(' ')[0]))]}
-      premiumUrl={premiumUrl()}
-    />
+    <>
+      <JsonLd data={structuredData()} />
+      <Home
+        clientId={process.env.DISCORD_CLIENT_ID ?? ''}
+        categories={getCategories(catalog).sort((a, b) => rank(a.label) - rank(b.label))}
+        commandCount={isPublic.length}
+        highlights={featured.map((c) => ({ cmd: c.example ?? `/${c.name}`, desc: c.explanation, premium: c.premium }))}
+        premiumCommands={[...new Set(isPublic.filter((c) => c.premium).map((c) => c.name.split(' ')[0]))]}
+        premiumUrl={premiumUrl()}
+        guides={guides.slice(0, 3)}
+      />
+    </>
   )
 }

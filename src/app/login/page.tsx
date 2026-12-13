@@ -5,8 +5,9 @@ import { Button, Note, PageHeader, Panel } from '@tutla/design'
 import { auth } from '@/lib/auth'
 import { safeNext, sessionAccountId } from '@/lib/viewer'
 import { Shell, text } from '../shell'
+import { NOINDEX } from '@/lib/seo'
 
-export const metadata: Metadata = { title: 'Sign in · Tutla Assistant' }
+export const metadata: Metadata = { title: 'Sign in', robots: NOINDEX }
 
 async function signIn(form: FormData) {
   'use server'

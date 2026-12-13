@@ -9,8 +9,9 @@ import { requireViewer } from '@/lib/viewer'
 import { Shell } from '../shell'
 import AdminPanel, { type AdminData } from './admin-panel'
 import { ADMIN_TABS, isAdminTab } from './sections'
+import { NOINDEX } from '@/lib/seo'
 
-export const metadata: Metadata = { title: 'Admin panel · Tutla Assistant' }
+export const metadata: Metadata = { title: 'Admin panel', robots: NOINDEX }
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireViewer('/admin')

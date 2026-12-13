@@ -11,7 +11,7 @@ export const subcommands: Record<string, CommandMeta> = {
   premium_users: { help: 'Lists everyone who has Tutla Premium.' },
   premium_commands: { help: 'Lists the commands that need Tutla Premium.' },
   mods: { help: "Lists the bot's installed mods (plugins)." },
-  fonts: { help: 'Lists the fonts you can use with /photoshop add text.' },
+  fonts: { help: 'Lists the fonts you can use with /studio add text.' },
 }
 
 export const data = new SlashCommandBuilder()

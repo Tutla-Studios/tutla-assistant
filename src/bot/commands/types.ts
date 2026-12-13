@@ -42,12 +42,12 @@ export interface CategoryInfo {
 /** Shown in this order on the website. */
 export const CATEGORIES: Record<CommandCategory, CategoryInfo> = {
   [CommandCategory.Tools]: { label: 'Tools', icon: 'wrench', description: 'Weather, translate, timezones, currency conversion, polls, short links and more.' },
-  [CommandCategory.Image]: { label: 'Image editing', icon: 'image', description: 'Captions, gradients, colourblind filters, and a full /photoshop suite.' },
+  [CommandCategory.Image]: { label: 'Image editing', icon: 'image', description: 'Captions, gradients, colourblind filters, and a full /studio suite.' },
   [CommandCategory.AI]: { label: 'AI', icon: 'spark', description: 'Chat responses, image generation and an AI-text detector.' },
   [CommandCategory.Economy]: { label: 'Economy', icon: 'coin', description: 'Coins, XP, daily rewards, paying and robbing other users, and leaderboards.' },
   [CommandCategory.Games]: { label: 'Games', icon: 'gamepad', description: 'Tic-tac-toe, connect 4, trivia, infinite rock-paper-scissors and InfiniteCraft.' },
   [CommandCategory.Server]: { label: 'Server management', icon: 'shield', description: 'Moderation, levels, giveaways, channels, emojis, and the settings of Tutla Assistant in your server.' },
-  [CommandCategory.Music]: { label: 'Music', icon: 'music', description: 'Search YouTube or Spotify and stream straight into a voice channel, with a queue.' },
+  [CommandCategory.Music]: { label: 'Music', icon: 'music', description: 'Search for a song or paste a link, and play it in your voice channel, with a queue.' },
   [CommandCategory.Info]: { label: 'Info & social', icon: 'globe', description: 'YouTube, Instagram and Modrinth lookups, word definitions, user and server info.' },
   [CommandCategory.Computing]: { label: 'Computing', icon: 'terminal', description: 'A calculator, code runner, QR codes, GitHub repos, whois and web search.' },
   [CommandCategory.Fun]: { label: 'Fun', icon: 'chat', description: 'Facts, jokes, pickup lines and other nonsense.' },
@@ -74,7 +74,7 @@ export interface Command extends CommandMeta {
   data: { name: string; toJSON(): unknown }
   scope: CommandScope
   category: CommandCategory
-  /** Overrides per subcommand, for grouped commands like /photoshop. In a subcommand group: "group subcommand". */
+  /** Overrides per subcommand, for grouped commands like /studio. In a subcommand group: "group subcommand". */
   subcommands?: Readonly<Record<string, CommandMeta>>
   /** For bot staff only. The command checks the admin level itself; this is for display. */
   staff?: boolean

@@ -1,5 +1,5 @@
 /**
- * Every image operation. One entry here is a `/photoshop <section> <name>` command, and a button in the
+ * Every image operation. One entry here is a `/studio <section> <name>` command, and a button in the
  * menu under an edited image (with a modal, if it takes values).
  */
 import path from 'node:path'
@@ -325,7 +325,7 @@ const edit: Omit<Op, 'section'>[] = [
       }),
   },
   {
-    name: 'removebackground', label: 'Remove background', description: 'Cut out the background', premium: true, example: '/photoshop edit removebackground',
+    name: 'removebackground', label: 'Remove background', description: 'Cut out the background', premium: true, example: '/studio edit removebackground',
     params: [{ name: 'tolerance', label: 'How different a background colour may be', kind: 'number', min: 1, max: 200, default: 40 }],
     run: async (input, args) => ({ image: await removeBackground(input, args.num('tolerance')) }),
   },

@@ -26,7 +26,7 @@ import { videoFor, type Track } from './sources'
 export type LoopMode = 'off' | 'track' | 'queue'
 export type QueuedTrack = Track & { requestedBy: string }
 
-const MAX_QUEUE = 500
+export const MAX_QUEUE = 500
 /** Leave after this long with nothing to play, or nobody listening. */
 const IDLE_MS = 3 * 60_000
 

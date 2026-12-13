@@ -35,6 +35,9 @@ function subcommandPath({ options }: ChatInputCommandInteraction): string | null
   return [options.getSubcommandGroup(false), options.getSubcommand(false)].filter(Boolean).join(' ') || null
 }
 
+/** Commands that got another name. The buttons on older messages still start with the old one. */
+const RENAMED: Record<string, string> = { photoshop: 'studio' }
+
 /** Messages set up on the dashboard. Their custom IDs start with one of these instead of a command's name. */
 const FEATURES: Record<string, (i: ButtonInteraction | AnySelectMenuInteraction | ModalSubmitInteraction) => Promise<unknown>> = {
   form: onFormComponent,
@@ -58,7 +61,7 @@ export async function execute(interaction: Interaction) {
       await runSafely(interaction, `${prefix} component`, async () => void (await FEATURES[prefix](interaction)))
       return
     }
-    const command = interaction.customId.includes(':') ? commands.get(prefix) : undefined
+    const command = interaction.customId.includes(':') ? commands.get(RENAMED[prefix] ?? prefix) : undefined
     const run =
       interaction.isButton() ? command?.button && (() => command.button!(interaction))
       : interaction.isModalSubmit() ? command?.modal && (() => command.modal!(interaction))

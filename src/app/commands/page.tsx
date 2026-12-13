@@ -1,11 +1,12 @@
-import type { Metadata } from 'next'
+import { pageMeta } from '@/lib/seo'
 import { getCatalog } from './catalog'
 import CommandList from './command-list'
 
-export const metadata: Metadata = {
-  title: 'Commands · Tutla Assistant',
-  description: 'Every Tutla Assistant command, with usage and an explanation. Search and filter to find the one you need.',
-}
+export const metadata = pageMeta({
+  title: 'Discord Bot Commands',
+  description: 'Every slash command of Tutla Assistant: moderation, levels, giveaways, image editing, games, AI and tools. Search them and see how each one works.',
+  path: '/commands',
+})
 
 export default async function Page({ searchParams }: PageProps<'/commands'>) {
   // Reading searchParams also makes this render per request, so DISCORD_CLIENT_ID is available.

@@ -14,7 +14,7 @@ export interface CommandOption {
 }
 
 export interface CommandEntry {
-  /** Full name without the slash, e.g. "photoshop blur". */
+  /** Full name without the slash, e.g. "studio effect blur". */
   name: string
   explanation: string
   /** Set on the commands featured on the homepage. */
@@ -114,4 +114,38 @@ export function getCategories(catalog = getCatalog()): CategoryEntry[] {
   return (Object.keys(CATEGORIES) as CommandCategory[])
     .map((key) => ({ ...CATEGORIES[key], count: catalog.filter((c) => c.category === CATEGORIES[key].label).length }))
     .filter((c) => c.count > 0)
+}
+
+/** A command with all its subcommands, as it has a page on the website. */
+export interface CommandPage {
+  name: string
+  description: string
+  category: string
+  premium: boolean
+  entries: CommandEntry[]
+  /** Whether search engines should have it. The fun ones say little, and some names would give the whole site a bad one. */
+  index: boolean
+}
+
+const UNLISTED: string[] = [CATEGORIES.fun.label, CATEGORIES.bot.label]
+
+/** Every command that has a page. Those of the bot's staff don't. */
+export function getCommandPages(catalog = getCatalog()): CommandPage[] {
+  const pages = new Map<string, CommandPage>()
+  for (const entry of catalog) {
+    if (entry.staff) continue
+    const name = entry.name.split(' ')[0]
+    const page = pages.get(name)
+    if (page) {
+      page.entries.push(entry)
+      continue
+    }
+    const command = commands.get(name)!
+    pages.set(name, {
+      name, category: entry.category, premium: false, entries: [entry], index: !UNLISTED.includes(entry.category),
+      description: command.help ?? (command.data.toJSON() as RawCommand).description,
+    })
+  }
+  for (const page of pages.values()) page.premium = page.entries.every((e) => e.premium)
+  return [...pages.values()]
 }

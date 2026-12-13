@@ -8,8 +8,8 @@ import type { GiveawayEntryView } from '@/lib/features'
 import { prisma } from '@/lib/prisma'
 import { json, knownRoles, line, object, postable, whole } from './input'
 
-const MAX_RUNNING = 25
-const MAX_WINNERS = 20
+export const MAX_RUNNING = 25
+export const MAX_WINNERS = 20
 const MAX_MINUTES = 60 * 24 * 60
 
 const roles = (g: Giveaway) => g.requiredRoleIds as string[]

@@ -70,7 +70,7 @@ export function ChatScene() {
     <Scene label="A Discord chat: Juno starts a giveaway, Kit and Maple enter it, Kit plays a song, and a message with three stars goes to the starboard" start={CHAT} steps={CHAT_STEPS} height={430} tall={430} className="chat">
       {(s) => (
         <>
-          <Message who="Kit">the new photoshop thing is so good</Message>
+          <Message who="Kit">the new studio thing is so good</Message>
           <Message who="Juno">made my icon with it 🐈</Message>
           {s.sent >= 1 && <Message who="Maple">movie night at 8, who is in?</Message>}
           {s.sent >= 2 && (
@@ -166,7 +166,7 @@ export function MusicScene() {
   )
 }
 
-// ── photoshop ────────────────────────────────────────────────────────────────
+// ── image studio ────────────────────────────────────────────────────────────────
 
 const SECTIONS = {
   Edit: ['Crop', 'Resize', 'Rotate', 'Flip', 'Adjust', '🔮 Remove background'],
@@ -208,9 +208,9 @@ const Cat = ({ cut }: { cut: boolean }) => (
   </svg>
 )
 
-export function PhotoshopScene() {
+export function StudioScene() {
   return (
-    <Scene label="The photoshop editor in Discord: Juno deep-fries a picture of a cat, undoes it, removes the background and adds a caption" start={EDIT} steps={EDIT_STEPS} height={290} tall={372}>
+    <Scene label="The image studio in Discord: Juno deep-fries a picture of a cat, undoes it, removes the background and adds a caption" start={EDIT} steps={EDIT_STEPS} height={290} tall={372}>
       {(s) => (
         <>
           <div

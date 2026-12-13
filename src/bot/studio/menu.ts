@@ -55,22 +55,22 @@ const PREMIUM = '🔮'
 export function menuRows(section: Section, messageId?: string) {
   const rows: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] = [
     new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-      new StringSelectMenuBuilder().setCustomId('photoshop:section').addOptions(
+      new StringSelectMenuBuilder().setCustomId('studio:section').addOptions(
         Object.entries(SECTIONS).map(([value, s]) => ({ value, label: s.label, description: s.description, default: value === section })),
       ),
     ),
   ]
   const buttons = OPS.filter((o) => o.section === section).map((o) => {
-    const button = new ButtonBuilder().setCustomId(`photoshop:do:${o.section}:${o.name}`).setLabel(o.label).setStyle(ButtonStyle.Primary)
+    const button = new ButtonBuilder().setCustomId(`studio:do:${o.section}:${o.name}`).setLabel(o.label).setStyle(ButtonStyle.Primary)
     return o.premium ? button.setEmoji(PREMIUM) : button
   })
   for (let i = 0; i < buttons.length; i += 5) rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(i, i + 5)))
   const undoable = !!messageId && !!history.get(messageId)?.length
   rows.push(
     new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId('photoshop:undo').setLabel('Undo').setStyle(ButtonStyle.Secondary).setDisabled(!undoable),
-      new ButtonBuilder().setCustomId('photoshop:reset').setLabel('Start over').setStyle(ButtonStyle.Secondary).setDisabled(!undoable),
-      new ButtonBuilder().setCustomId('photoshop:done').setLabel('Done').setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId('studio:undo').setLabel('Undo').setStyle(ButtonStyle.Secondary).setDisabled(!undoable),
+      new ButtonBuilder().setCustomId('studio:reset').setLabel('Start over').setStyle(ButtonStyle.Secondary).setDisabled(!undoable),
+      new ButtonBuilder().setCustomId('studio:done').setLabel('Done').setStyle(ButtonStyle.Success),
     ),
   )
   return rows
@@ -98,7 +98,7 @@ export function imageFile(image: Buffer, ext?: string) {
 }
 
 function modalFor(op: Op): ModalBuilder {
-  const modal = new ModalBuilder().setCustomId(`photoshop:modal:${op.section}:${op.name}`).setTitle(op.label)
+  const modal = new ModalBuilder().setCustomId(`studio:modal:${op.section}:${op.name}`).setTitle(op.label)
   for (const p of op.params.filter((p) => !p.slashOnly)) modal.addLabelComponents(modalInput(p))
   return modal
 }
@@ -143,7 +143,7 @@ const currentImage = (message: Message): Attachment => {
 /** Only whoever ran the command may edit its image. Their ID is on the message, so this survives restarts. */
 function checkOwner(i: MenuInteraction) {
   const owner = i.message?.interactionMetadata?.user.id
-  if (owner && owner !== i.user.id) throw new CommandError('This is someone else\'s image. Run `/photoshop open` to edit your own.')
+  if (owner && owner !== i.user.id) throw new CommandError('This is someone else\'s image. Run `/studio open` to edit your own.')
 }
 
 const busy = new Set<string>()

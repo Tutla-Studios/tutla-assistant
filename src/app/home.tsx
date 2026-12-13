@@ -17,12 +17,15 @@ import {
   IconBan, IconBot, IconChat, IconClock, IconGift, IconLog, IconPointer, IconServer, IconShield, IconSpark, IconStar, IconTerminal, IconTrash,
   IconVariable, NamedIcon,
 } from './icons'
-import { ChatScene, EmbedScene, FormScene, LevelScene, MusicScene, PhotoshopScene, TicketScene } from './home-previews'
+import { ChatScene, EmbedScene, FormScene, LevelScene, MusicScene, StudioScene, TicketScene } from './home-previews'
 import { PageCursors, PauseButton } from './live/page-cursors'
 import { Typed, Words } from './live/text'
 import './live/live.css'
+import type { Guide } from '@/lib/guides'
 import type { CategoryEntry } from './commands/catalog'
-import { DISCORD, SiteFooter, SiteNavbar, inviteLinks } from './site'
+import type { FeatureSlug } from './features/list'
+import { DISCORD, inviteLinks } from './links'
+import { SiteFooter, SiteNavbar } from './site'
 import { wrap } from './wrap'
 
 
@@ -33,6 +36,15 @@ const heading: CSSProperties = {
   fontSize: 'var(--fs-h2)',
   fontWeight: 800,
   letterSpacing: 'var(--ls-heading)',
+}
+
+const display: CSSProperties = {
+  fontFamily: 'var(--font-mono)',
+  color: '#fff',
+  fontSize: 'clamp(2rem, 4.7vw, 3.4rem)',
+  fontWeight: 800,
+  lineHeight: 'var(--lh-display)',
+  letterSpacing: 'var(--ls-display)',
 }
 
 const body: CSSProperties = {
@@ -60,60 +72,70 @@ function Section({ id, eyebrow, title, intro, children }: { id: string; eyebrow:
 
 const subheading: CSSProperties = { fontFamily: 'var(--font-mono)', color: '#fff', margin: '0 0 6px', fontSize: '1rem', fontWeight: 700 }
 
+const more: CSSProperties = { color: 'var(--text-gold-soft)' }
+
 const stagger = (i: number) => ((i % 4) + 1) as 1 | 2 | 3 | 4
 
 /** What the headline types. */
-const TYPED = ['Music player.', 'Photoshop.', 'Tickets.', 'Applications.', 'Embeds.', 'Levels.', 'Giveaways.', 'Moderation.']
+const TYPED = ['Tickets.', 'Applications.', 'Levels.', 'Image studio.', 'Music player.', 'Embeds.', 'Giveaways.', 'Moderation.']
 
 // What only this bot does, or does a lot of, comes first. The basics stay out: there is a page with every command.
 const SHOWCASE = [
   {
     title: 'Music player',
-    desc: 'YouTube and Spotify in your voice channel: songs, albums and playlists, with a queue, loop and shuffle. Everyone listening gets the buttons. 🔮',
+    slug: 'music',
+    desc: 'Songs, albums and playlists in your voice channel, with a queue, loop and shuffle. Everyone listening gets the buttons. 🔮',
     Scene: MusicScene,
   },
   {
-    title: 'Photoshop',
+    title: 'Image studio',
+    slug: 'image-studio',
     desc: 'A whole image editor inside a Discord message. Crop, cut out, deep-fry, caption, layer and undo without leaving the chat. Some tools need 🔮.',
-    Scene: PhotoshopScene,
+    Scene: StudioScene,
   },
   {
     title: 'Tickets',
+    slug: 'tickets',
     desc: 'Members open a private thread or channel from a menu or button. Staff claim it, close it and save the transcript.',
     Scene: TicketScene,
   },
   {
     title: 'Forms and applications',
+    slug: 'applications',
     desc: 'Ask questions in a pop-up window or one by one in DMs. Accept in Discord or on the website, and the member gets the role and a DM.',
     Scene: FormScene,
   },
   {
     title: 'Embed editor',
+    slug: 'embeds',
     desc: 'Design messages with a live preview, fill in names and numbers with variables, and use them in almost every other feature.',
     Scene: EmbedScene,
   },
   {
     title: 'Levels',
+    slug: 'levels',
     desc: 'XP for chatting and for time in voice, with rank cards, a leaderboard, roles as rewards and boosts for the roles you choose.',
     Scene: LevelScene,
   },
 ]
 
-const MORE = [
+interface Item { Icon: typeof IconBan; name: string; desc: string; slug?: FeatureSlug }
+
+const MORE: { title: string; items: Item[] }[] = [
   {
     title: 'Moderation',
     items: [
-      { Icon: IconTrash, name: 'Auto delete', desc: 'As many rules as you need: swears, odd characters, your own words or a regex, each with its own channels, delay and warning.' },
-      { Icon: IconBan, name: 'Autoban', desc: 'Weighs up account age, avatar and name as someone joins, then bans, kicks or times out likely spam accounts.' },
-      { Icon: IconLog, name: 'Logging', desc: 'Deleted and edited messages, joins, bans, role changes and more, in the channel you choose.' },
+      { Icon: IconTrash, name: 'Auto delete', slug: 'moderation', desc: 'As many rules as you need: swears, odd characters, your own words or a regex, each with its own channels, delay and warning.' },
+      { Icon: IconBan, name: 'Autoban', slug: 'moderation', desc: 'Weighs up account age, avatar and name as someone joins, then bans, kicks or times out likely spam accounts.' },
+      { Icon: IconLog, name: 'Logging', slug: 'moderation', desc: 'Deleted and edited messages, joins, bans, role changes and more, in the channel you choose.' },
     ],
   },
   {
     title: 'Community',
     items: [
-      { Icon: IconGift, name: 'Giveaways', desc: 'Members enter with a button, with a role if you require one. Winners are drawn on time, and you can reroll.' },
+      { Icon: IconGift, name: 'Giveaways', slug: 'giveaways', desc: 'Members enter with a button, with a role if you require one. Winners are drawn on time, and you can reroll.' },
       { Icon: IconStar, name: 'Starboards', desc: 'A channel for the messages with the most reactions, or one message that always shows the top ones.' },
-      { Icon: IconPointer, name: 'Reaction roles', desc: 'Members pick roles with buttons, a menu or reactions: any number, or only one at a time.' },
+      { Icon: IconPointer, name: 'Reaction roles', slug: 'reaction-roles', desc: 'Members pick roles with buttons, a menu or reactions: any number, or only one at a time.' },
     ],
   },
   {
@@ -170,6 +192,7 @@ export interface HomeProps {
   commandCount: number
   premiumCommands: string[]
   premiumUrl: string
+  guides: Guide[]
 }
 
 /** On its own, because it changes with every letter. */
@@ -178,7 +201,7 @@ function Headline() {
   return <><span style={{ color: 'var(--text-gold-soft)' }}>{typed}</span><CursorBlink /></>
 }
 
-export default function Home({ clientId, categories, highlights, commandCount, premiumCommands, premiumUrl }: HomeProps) {
+export default function Home({ clientId, categories, highlights, commandCount, premiumCommands, premiumUrl, guides }: HomeProps) {
   useReveal()
   const { primaryHref, inviteServer } = inviteLinks(clientId)
 
@@ -190,38 +213,26 @@ export default function Home({ clientId, categories, highlights, commandCount, p
         {/* ── Hero ── */}
         <section id="hero" className="home-hero" style={{ padding: '56px 0 32px', ...wrap }}>
           <div>
-          <Reveal delay={1}>
-            <h1
-              style={{
-                fontFamily: 'var(--font-mono)',
-                color: '#fff',
-                margin: 0,
-                fontSize: 'clamp(2rem, 4.7vw, 3.4rem)',
-                fontWeight: 800,
-                lineHeight: 'var(--lh-display)',
-                letterSpacing: 'var(--ls-display)',
-              }}
-            >
-              Tutla Assistant.
-              <br />
-              <Headline />
-            </h1>
-          </Reveal>
-          <Reveal delay={2}>
-            <p
-              style={{
-                fontFamily: 'var(--font-mono)',
-                color: 'var(--text-body)',
-                maxWidth: '56ch',
-                margin: '22px 0 34px',
-                fontSize: 'var(--fs-lead)',
-                lineHeight: 'var(--lh-relaxed)',
-              }}
-            >
-              A music player, an image editor, tickets, applications, levels and {commandCount} commands in one bot.
-              Use it in any chat, or run your whole server with it.
-            </p>
-          </Reveal>
+          {/* Not in a Reveal: this is the first thing to see, also before the scripts are there. */}
+          <h1 style={{ ...display, margin: 0 }}>
+            <span style={{ display: 'block', marginBottom: 14, color: 'var(--text-body)', fontSize: 'var(--fs-lead)', fontWeight: 600, letterSpacing: 0, lineHeight: 1.4 }}>Free, open source Discord bot</span>{' '}
+            Tutla Assistant.
+          </h1>
+          {/* The same is in the text below it. */}
+          <div aria-hidden style={display}><Headline /></div>
+          <p
+            style={{
+              fontFamily: 'var(--font-mono)',
+              color: 'var(--text-body)',
+              maxWidth: '56ch',
+              margin: '22px 0 34px',
+              fontSize: 'var(--fs-lead)',
+              lineHeight: 'var(--lh-relaxed)',
+            }}
+          >
+            Tickets, applications, levels, moderation, an image editor, a music player and {commandCount} commands in one bot.
+            Use it in any chat, or run your whole server with it.
+          </p>
           <Reveal delay={3}>
             <div style={{ display: 'flex', gap: 13, flexWrap: 'wrap', marginBottom: 30 }}>
               <Button variant="accent" href={clientId ? inviteServer : DISCORD}>Add to your server</Button>
@@ -247,13 +258,13 @@ export default function Home({ clientId, categories, highlights, commandCount, p
         {/* ── Main features ── */}
         <Section id="features" eyebrow="What it does" title="See it in action" intro="The buttons are the ones you get in Discord. You set up the server features in a dashboard on this site.">
           <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))' }}>
-            {SHOWCASE.map(({ title, desc, Scene }, i) => (
+            {SHOWCASE.map(({ title, slug, desc, Scene }, i) => (
               <Reveal key={title} delay={stagger(i)}>
                 <Panel style={{ display: 'flex', flexDirection: 'column', gap: 16, height: '100%' }}>
                   <Scene />
                   <div>
                     <h3 style={subheading}><span data-live="text">{title}</span></h3>
-                    <p style={body}>{desc}</p>
+                    <p style={body}>{desc} <a href={`/features/${slug}`} style={more}>More about {title.toLowerCase()}</a></p>
                   </div>
                 </Panel>
               </Reveal>
@@ -265,11 +276,11 @@ export default function Home({ clientId, categories, highlights, commandCount, p
                 <Panel style={{ height: '100%' }}>
                   <SectionLabel>{group.title}</SectionLabel>
                   <ul className="live-list" style={{ listStyle: 'none', margin: '16px 0 0', padding: 0, display: 'grid', gap: 16 }}>
-                    {group.items.map(({ Icon, name, desc }, n) => (
+                    {group.items.map(({ Icon, name, desc, slug }, n) => (
                       <li key={name} data-live style={{ display: 'flex', gap: 12 }}>
                         <span className="live-float" style={{ flexShrink: 0, alignSelf: 'flex-start', marginTop: 2, color: 'var(--text-gold-soft)', animationDelay: `${(i * 3 + n) * -0.7}s` }}><Icon /></span>
                         <div>
-                          <h3 style={{ ...subheading, fontSize: '0.86rem', marginBottom: 2 }}>{name}</h3>
+                          <h3 style={{ ...subheading, fontSize: '0.86rem', marginBottom: 2 }}>{slug ? <a href={`/features/${slug}`} style={more}>{name}</a> : name}</h3>
                           <p style={{ ...body, fontSize: '0.8rem', lineHeight: 1.6 }}>{desc}</p>
                         </div>
                       </li>
@@ -362,6 +373,23 @@ export default function Home({ clientId, categories, highlights, commandCount, p
             />
           </Reveal>
         </section>
+
+        {/* ── Guides ── */}
+        {guides.length > 0 && (
+          <Section id="guides" eyebrow="Learn" title="Guides">
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }}>
+              {guides.map((g) => (
+                <Panel key={g.url} href={g.url} style={{ display: 'block', textDecoration: 'none' }}>
+                  <h3 style={subheading}>{g.title}</h3>
+                  <p style={body}>{g.summary}</p>
+                </Panel>
+              ))}
+            </div>
+            <div style={{ marginTop: 24 }}>
+              <Button variant="ghost" href="/guides" magnetic={false}>See all guides</Button>
+            </div>
+          </Section>
+        )}
 
         {/* ── FAQ ── */}
         <Section id="faq" eyebrow="Questions" title="FAQ">

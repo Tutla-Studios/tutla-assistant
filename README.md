@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tutla Assistant
 
-## Getting Started
+A free, open source Discord bot for your server and for you: tickets, applications, levels, moderation, reaction roles, giveaways, embeds, image editing, music, AI, games and more. Server features are set up on a web dashboard.
 
-First, run the development server:
+**[Website](https://assistant.tutla.net)** · [Features](https://assistant.tutla.net/features) · [Commands](https://assistant.tutla.net/commands) · [Guides](https://assistant.tutla.net/guides) · [Discord server](https://discord.tutla.net)
+
+## Features
+
+- [Tickets](https://assistant.tutla.net/features/tickets) in private threads or channels, with transcripts
+- [Applications and forms](https://assistant.tutla.net/features/applications), accepted or rejected with a button
+- [Levels](https://assistant.tutla.net/features/levels) for chat and voice, with rank cards and role rewards
+- [Moderation](https://assistant.tutla.net/features/moderation): auto delete, autoban, logging and commands
+- [Reaction roles](https://assistant.tutla.net/features/reaction-roles) with buttons, menus or reactions
+- [Giveaways](https://assistant.tutla.net/features/giveaways) with role requirements and rerolls
+- [Embed builder](https://assistant.tutla.net/features/embeds) with variables and a live preview
+- [Image studio](https://assistant.tutla.net/features/image-studio), an image editor inside Discord
+- [Music](https://assistant.tutla.net/features/music) in voice channels (Tutla Premium)
+
+## Running it yourself
+
+You need Docker and a Discord application.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env   # fill in the values, every one is explained there
+npm run docker:up      # starts the bot, the website, PostgreSQL and Redis
+npm run docker:logs
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The website is on http://localhost:3000. The bot and the website are one Next.js app: the bot starts with the server, from `src/instrumentation.ts`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Folder | What is in it |
+| --- | --- |
+| `src/bot` | The Discord bot. Commands are in `src/bot/commands` |
+| `src/app` | The website and the dashboard |
+| `src/lib` | What both of them use |
+| `prisma` | The database |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+After changing `prisma/schema.prisma`, run `npm run db:migrate`.
 
-## Learn More
+## Guides
 
-To learn more about Next.js, take a look at the following resources:
+The guides on [assistant.tutla.net/guides](https://assistant.tutla.net/guides) are posts on the [Tutla blog](https://tutla.net/blog). The website finds them by their tags and links to them, so nothing has to change here to add one.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Write a post in the editor on tutla.net.
+2. Under Tags, press **Assistant guide**. It adds the two tags a guide needs: `guide` and `tutla-assistant`.
+3. Optionally, add the tag of a feature to also show the guide on the page of that feature: `tickets`, `applications`, `levels`, `moderation`, `reaction-roles`, `giveaways`, `embeds`, `image-studio` or `music`.
+4. Publish it. It is on the website within 10 minutes.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Search engines
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `pageMeta()` in `src/lib/seo.ts` makes the title, description, canonical address and link preview of a page. Use it on every public page.
+- Pages for people who are signed in have `robots: NOINDEX`.
+- Features are listed in `src/app/features/list.ts`, and their text is in `content.ts` next to it. A new one also needs its tag in `QuickTags.tsx` of the tutla.net repository.
+- Every command gets a page from its own description and options. Commands in the Fun and Bot categories are kept out of search results.
+- `NEXT_PUBLIC_BASE_URL` has to be the public address of the website, or the sitemap and canonical addresses are wrong.

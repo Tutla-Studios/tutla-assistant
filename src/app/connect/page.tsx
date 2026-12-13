@@ -3,8 +3,9 @@ import { Avatar, Button, Note, PageHeader, Panel } from '@tutla/design'
 import { requireViewer } from '@/lib/viewer'
 import { accountUrl, connectDiscordUrl } from '@/lib/urls'
 import { Shell, text } from '../shell'
+import { NOINDEX } from '@/lib/seo'
 
-export const metadata: Metadata = { title: 'Connect Discord · Tutla Assistant' }
+export const metadata: Metadata = { title: 'Connect Discord', robots: NOINDEX }
 
 /** Where /connect in Discord sends people. Also where the account site returns them afterwards. */
 export default async function Page({ searchParams }: PageProps<'/connect'>) {

@@ -14,8 +14,9 @@ import { DEFAULT_ENTRY, DEFAULT_GREETING, DEFAULT_STARBOARD, listEmbeds } from '
 import { POSTABLE } from '@/bot/server/input'
 import { Shell } from '../../shell'
 import ServerPanel from './server-panel'
+import { NOINDEX } from '@/lib/seo'
 
-export const metadata: Metadata = { title: 'Server settings · Tutla Assistant' }
+export const metadata: Metadata = { title: 'Server settings', robots: NOINDEX }
 
 /** The choices for everything that is set up with a channel, role or emoji. */
 function choices(guild: Guild) {

@@ -1,18 +1,9 @@
 'use client'
 
 import { Button, Navbar } from '@tutla/design'
+import { FEATURES } from './features/list'
 import { IconGithub } from './icons'
-
-export const GITHUB = 'https://github.com/TutlaMC/tutla-assistant'
-export const DISCORD = 'https://discord.tutla.net'
-export const TOS = 'https://tutla.net/legal'
-
-export function inviteLinks(clientId: string) {
-  const inviteAnywhere = `https://discord.com/oauth2/authorize?client_id=${clientId}&integration_type=1&scope=applications.commands`
-  const inviteServer = `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&integration_type=0&scope=applications.commands+bot`
-  const primaryHref = clientId ? inviteAnywhere : DISCORD
-  return { primaryHref, inviteServer }
-}
+import { GITHUB, inviteLinks, TOS } from './links'
 
 export function SiteNavbar({ clientId }: { clientId: string }) {
   const { primaryHref } = inviteLinks(clientId)
@@ -23,7 +14,7 @@ export function SiteNavbar({ clientId }: { clientId: string }) {
       brandSuffix=".assistant"
       brandHref="/"
       links={[
-        { label: 'Features', href: '/#features' },
+        { label: 'Features', href: '/features' },
         { label: 'Commands', href: '/commands' },
         { label: 'Add', href: '/#add' },
         { label: 'FAQ', href: '/#faq' },
@@ -39,6 +30,12 @@ export function SiteNavbar({ clientId }: { clientId: string }) {
   )
 }
 
+const PAGES = [
+  ...FEATURES.map((f) => ({ label: f.name, href: `/features/${f.slug}` })),
+  { label: 'Commands', href: '/commands' },
+  { label: 'Guides', href: '/guides' },
+]
+
 export function SiteFooter() {
   return (
     <footer
@@ -51,15 +48,16 @@ export function SiteFooter() {
         color: 'var(--text-muted)',
         fontFamily: 'var(--font-mono)',
         fontSize: '0.74rem',
-        display: 'flex',
-        gap: 18,
-        justifyContent: 'center',
-        flexWrap: 'wrap',
       }}
     >
-      <span>Tutla Assistant · by TutlaMC · free &amp; open source</span>
-      <a href={GITHUB} style={{ color: 'var(--text-gold-soft)' }}>GitHub</a>
-      <a href={TOS} style={{ color: 'var(--text-gold-soft)' }}>Terms</a>
+      <nav aria-label="Pages" style={{ display: 'flex', gap: '10px 20px', justifyContent: 'center', flexWrap: 'wrap', marginBottom: 18 }}>
+        {PAGES.map((p) => <a key={p.href} href={p.href} style={{ color: 'var(--text-body)' }}>{p.label}</a>)}
+      </nav>
+      <div style={{ display: 'flex', gap: 18, justifyContent: 'center', flexWrap: 'wrap' }}>
+        <span>Tutla Assistant · by <a href="https://tutla.net" style={{ color: 'inherit' }}>Tutla</a> · free &amp; open source</span>
+        <a href={GITHUB} style={{ color: 'var(--text-gold-soft)' }}>GitHub</a>
+        <a href={TOS} style={{ color: 'var(--text-gold-soft)' }}>Terms</a>
+      </div>
     </footer>
   )
 }

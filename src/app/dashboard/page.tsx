@@ -7,8 +7,9 @@ import { hasPremium } from '@/lib/premium'
 import { accountUrl } from '@/lib/urls'
 import { Shell } from '../shell'
 import ServerList from './server-list'
+import { NOINDEX } from '@/lib/seo'
 
-export const metadata: Metadata = { title: 'Dashboard · Tutla Assistant' }
+export const metadata: Metadata = { title: 'Dashboard', robots: NOINDEX }
 
 export default async function Page() {
   const viewer = await requireViewer('/dashboard')

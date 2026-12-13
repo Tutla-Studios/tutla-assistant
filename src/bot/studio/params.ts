@@ -1,4 +1,4 @@
-/** The values a photoshop operation takes, read the same way from a slash command and from a modal. */
+/** The values a studio operation takes, read the same way from a slash command and from a modal. */
 import { CommandError } from '@/bot/utils/http'
 import { FONTS, parseHex } from '@/bot/utils/images'
 

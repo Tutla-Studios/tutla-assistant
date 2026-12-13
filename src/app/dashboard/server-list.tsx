@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition, type CSSProperties, type ReactNode } from 'react'
 import { Avatar, Badge, Button, EmptyState, Input, Note, PageHeader, Panel, StatCard } from '@tutla/design'
 import type { ServerList as List, ServerSummary } from '@/lib/servers'
-import { inviteLinks } from '../site'
+import { inviteLinks } from '../links'
 import { IconRefresh, IconSearch, IconServer } from '../icons'
 import { refreshServers, signOut } from './actions'
 import { ServerIcon } from './server-icon'

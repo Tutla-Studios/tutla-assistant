@@ -16,6 +16,7 @@ import { resolve, search, spotifySearchConfigured, type Source } from '@/bot/mus
 export const scope = CommandScope.Global
 export const category = CommandCategory.Music
 export const premium = true
+export const help = 'Plays music in your voice channel, with a queue, loop and shuffle.'
 export const subcommands: Record<string, CommandMeta> = {
   play: { help: 'Plays a song in your voice channel, or adds it to the queue. Search YouTube or Spotify by name, or paste a link to a song, album or playlist.', example: '/player play' },
   pause: { help: 'Pauses the music, or resumes it.' },

@@ -7,14 +7,15 @@ import {
 import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/commands/types'
 import { CommandError } from '@/bot/utils/http'
 import { FONTS, readImage } from '@/bot/utils/images'
-import { imageFile, menuRows, onButton, onModal, onSelect } from '@/bot/photoshop/menu'
-import { findOp, OPS, placeholder, prepare, SECTIONS, shrink, type Op, type Section } from '@/bot/photoshop/ops'
-import { Args, COLORS, parseParam, POSITIONS, type Param } from '@/bot/photoshop/params'
+import { imageFile, menuRows, onButton, onModal, onSelect } from '@/bot/studio/menu'
+import { findOp, OPS, placeholder, prepare, SECTIONS, shrink, type Op, type Section } from '@/bot/studio/ops'
+import { Args, COLORS, parseParam, POSITIONS, type Param } from '@/bot/studio/params'
 
 export const scope = CommandScope.All
 export const category = CommandCategory.Image
+export const help = 'Edits images in Discord: crop, resize, add text and captions, or use effects like blur and deep-fry.'
 export const subcommands: Record<string, CommandMeta> = {
-  open: { help: 'Opens an image in the editor: a menu under the image with every edit, effect and tool, and undo.', example: '/photoshop open' },
+  open: { help: 'Opens an image in the editor: a menu under the image with every edit, effect and tool, and undo.', example: '/studio open' },
   placeholder: { help: 'Makes a blank placeholder image of any size and colour, and opens it in the editor.' },
   ...Object.fromEntries(OPS.map((o) => [`${o.section} ${o.name}`, { help: `${o.description}.`, premium: o.premium, example: o.example }])),
 }
@@ -47,7 +48,7 @@ function build(s: SlashCommandSubcommandBuilder, op: Op) {
 }
 
 export const data = new SlashCommandBuilder()
-  .setName('photoshop')
+  .setName('studio')
   .setDescription('Edit images')
   .addSubcommand((s) =>
     s
