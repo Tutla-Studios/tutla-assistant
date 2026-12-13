@@ -28,7 +28,7 @@ const message = (i: number): Key<Place>[] => [[0, { s: 0 }], [STARTS[i] - 0.2, {
 const edge = (full: number) => BAR + WIDE * full
 
 export const levels: Act = {
-  title: 'I count XP and levels.',
+  title: 'I count XP and levels',
   text: 'Your members earn XP by chatting and in voice. They get rank cards, a leaderboard and roles as a reward.',
   from: 0, to: 8.6, still: 7,
   pose: [

@@ -16,8 +16,8 @@ const snip = (x: number, y: number) => ({ lx: CANVAS.x + x - 60 - BODY, ly: CANV
 const reset = (values: Partial<Place>): Key<Place> => [8.55, values, 'hold']
 
 export const studio: Act = {
-  title: 'I edit your pictures.',
-  text: 'A whole image studio inside a Discord message: crop, cut out, caption, deep-fry and undo. Some tools need Premium.',
+  title: 'I edit your pictures',
+  text: 'A whole image studio inside a single Discord Embed- crop, cut out, caption, filters and undo.',
   from: 0, to: 9, still: 7.8,
   pose: [
     // Takes a look at it first.

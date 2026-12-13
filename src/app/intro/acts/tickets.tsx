@@ -47,8 +47,8 @@ const ticket = (i: number, after: (t: number, pose: Pose) => { x: number; y: num
 const claimed = juggled(3.25, 1)
 
 export const tickets: Act = {
-  title: 'I keep your tickets in order.',
-  text: 'Members press a button and get a private place to talk to your staff. Claim it, close it, keep the transcript.',
+  title: 'I keep your tickets in order',
+  text: 'Members press a button and get a private place to talk to your staff. You can claim , close , and keep the transcript.',
   from: 0, to: 8, still: 3.1,
   pose: [
     [0, { lx: -330, ly: 150, lr: -30, lookX: -18, lookY: 8, curve: 50, mouth: 187, open: 0, rx: 250, ry: 100, rr: 0, lh: FIST, rh: OPEN, tilt: -3, stern: 0, happy: 0 }],

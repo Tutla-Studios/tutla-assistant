@@ -21,8 +21,8 @@ const NOTES = [
 const ready = { lx: -235, ly: -150, rx: 250, ry: 90, lh: FIST, rh: OPEN }
 
 export const music: Act = {
-  title: 'I play your music.',
-  text: 'Songs, albums and playlists in your voice channel, with a queue, loop and shuffle. This one needs Tutla Premium.',
+  title: 'I play your music',
+  text: 'Songs, albums and playlists in your voice channel, with a queue, loop and shuffle.',
   from: 1, to: 9, still: 5.8,
   pose: [
     // Headphones on.

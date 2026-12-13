@@ -28,8 +28,8 @@ const appears = (at: number): Key<Place>[] => [[0, { s: 0 }], [at, { s: 0 }], [a
 const holding = { x: BODY, lx: SHEET.x - 108 - BODY, ly: SHEET.y + 90, lr: 20, lh: FIST }
 
 export const applications: Act = {
-  title: 'I collect applications.',
-  text: 'Ask your questions in a pop-up or in DMs. Accept someone, and they get the role and a message from me.',
+  title: 'I collect applications',
+  text: 'Ask your questions in a pop-up or in DMs. Accept someone, and they get the role and a message from me. Useful for making staff applications.',
   from: 0, to: 8.6, still: 7.5,
   pose: [
     [0, { ...holding, ...write(-66, ROWS[0] - 20), rh: FIST, rr: 0, lookX: -20, lookY: 12, mouth: 70, curve: 12, mouthX: -20, open: 0, openL: 0.8, openR: 0.8, bigR: 1, tilt: -4, happy: 0 }],

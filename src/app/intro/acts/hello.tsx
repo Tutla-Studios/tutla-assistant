@@ -8,7 +8,7 @@ const waving = { rx: 275, ry: -105, rr: 12, tilt: -4, open: 0.55 }
 
 export const hello: Act = {
   title: "Hello, I'm Tutla Assistant.",
-  text: "Here's what I can do.",
+  text: "Here's what I can do",
   from: 2, to: 10, still: 2,
   pose: [
     // Falls in and bounces.

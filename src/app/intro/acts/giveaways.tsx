@@ -40,7 +40,7 @@ const CONFETTI = [...Array(16).keys()].map((i) => {
 })
 
 export const giveaways: Act = {
-  title: 'I run your giveaways.',
+  title: 'I run your giveaways',
   text: 'Members enter with a button and I draw the winners on time. You can ask for a role, and reroll.',
   from: 0, to: 9, still: 6.7,
   pose: [
