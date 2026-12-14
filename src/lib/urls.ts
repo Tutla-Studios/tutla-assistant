@@ -13,5 +13,8 @@ export const trackerUrl = () => (process.env.TRACKER_URL || 'https://tracker.tut
 export const connectDiscordUrl = () =>
   `${accountUrl()}/api/connections/connect/discord?returnTo=${encodeURIComponent(`${siteUrl()}/connect`)}`
 
-/** Where Tutla Premium is sold. */
-export const premiumUrl = () => `${accountUrl()}/dashboard/premium`
+/** This site's page about everything Premium does, with the link to buy it. */
+export const premiumUrl = () => `${siteUrl()}/premium`
+
+/** Where Tutla Assistant Premium and the Tutla plans are sold. */
+export const shopUrl = () => (process.env.TUTLA_SHOP_URL || 'https://tutla.net/shop').replace(/\/$/, '')

@@ -97,6 +97,8 @@ model TutlaAccount {
   avatarUrl        String?
   premiumTier      Int     @default(0)
   permissionLevel  Int     @default(0)
+  /// Keys the account holds through the Tutla Shop, such as "assistant_premium".
+  entitlements     String[] @default([])
   /// Null when no Discord account is connected.
   discordId        String? @unique
   discordUsername  String?

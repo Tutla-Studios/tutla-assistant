@@ -9,6 +9,7 @@ import { prisma } from '@/lib/prisma'
 import { AdminLevel } from '@/lib/admin-levels'
 import { AccountUnavailableError, accountForDiscord, type LinkedAccount } from '@/lib/account'
 import { permissionLabel, type CommandMeta } from '@/bot/commands/types'
+import { accountHasPremium } from '@/lib/premium'
 import { premiumUrl, siteUrl } from '@/lib/urls'
 import { CommandError } from './http'
 
@@ -28,14 +29,14 @@ async function linkedAccount(userId: string): Promise<LinkedAccount | null> {
 export const adminLevel = async (userId: string): Promise<number> => (await linkedAccount(userId))?.permissionLevel ?? AdminLevel.User
 
 /**
- * True if the user has premium: their connected Tutla account has Tutla Premium, they were given it
- * by staff, or they are staff themselves.
+ * True if the user has premium: their connected Tutla account has a Tutla plan or Tutla Assistant
+ * Premium, they were given it by staff, or they are staff themselves.
  */
 export async function isPremium(userId: string): Promise<boolean> {
   const user = await prisma.discordUser.findUnique({ where: { id: userId }, select: { premium: true } })
   if (user?.premium) return true
   const account = await linkedAccount(userId)
-  return !!account && (account.premiumTier > 0 || account.permissionLevel >= AdminLevel.Admin)
+  return !!account && accountHasPremium(account)
 }
 
 /** Ask the user to accept the Terms of Service. Resolves true once accepted. */

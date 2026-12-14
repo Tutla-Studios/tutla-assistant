@@ -14,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/features',
     ...FEATURES.map((f) => `/features/${f.slug}`),
     '/commands',
+    '/premium',
     ...getCommandPages().filter((c) => c.index).map((c) => `/commands/${c.name}`),
     // An empty page has nothing to find.
     ...(guides.length ? ['/guides'] : []),
