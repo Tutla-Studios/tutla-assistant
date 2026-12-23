@@ -11,9 +11,8 @@ import { prisma } from '@/lib/database/prisma'
 import { emojiKey, getConfig } from '@/systems/shared/config'
 import { giveable, json, line, maybeEmoji, object, objects, oneOf } from '@/systems/shared/input'
 import { parseSpec } from '@/systems/shared/messages'
-import { changing, deletePanel, savePanel, stored, type Kind } from '@/systems/shared/save'
+import { changing, deletePanel, savePanel, stored, type Kind, saveSingle } from '@/systems/shared/save'
 import { defineSystem } from '@/systems/shared/system'
-import { saveSingle } from '@/systems/shared/save'
 
 // ── autoroles ────────────────────────────────────────────────────────────────
 

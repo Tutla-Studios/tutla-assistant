@@ -3,10 +3,9 @@ import type { Guild } from 'discord.js'
 import { prisma } from '@/lib/database/prisma'
 import type { MessageSpec } from '@/lib/messages/message-spec'
 import { CONTEXTS } from '@/lib/messages/template'
-import { SettingError } from '@/systems/settings/builder'
+import { SettingError, refused } from '@/systems/settings/builder'
 import { json, postable } from '@/systems/shared/input'
 import { buildMessage, channelValues, parseSpec, serverValues } from '@/systems/shared/messages'
-import { refused } from '@/systems/settings/builder'
 
 export const MAX_EMBEDS = 50
 

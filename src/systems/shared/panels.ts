@@ -1,10 +1,9 @@
 /** The messages with buttons, menus or reactions that members use: for roles, forms and tickets. */
 import type { ActionRowBuilder, Guild, GuildTextBasedChannel, Message, MessageActionRowComponentBuilder } from 'discord.js'
-import { SettingError } from '@/systems/settings/builder'
+import { SettingError, refused } from '@/systems/settings/builder'
 import type { MessageSpec } from '@/lib/messages/message-spec'
 import { postable } from './input'
 import { buildMessage, channelValues, serverValues } from './messages'
-import { refused } from '@/systems/settings/builder'
 
 const UNKNOWN_MESSAGE = 10008
 

@@ -43,14 +43,20 @@ The files in a system's folder have the same names everywhere. Most have only so
 
 | File | What is in it |
 | --- | --- |
-| `<system>.ts` | What the bot does |
+| `<system>.ts` | What the bot does, with its events, timers and buttons at the end |
 | `types.ts` | What is stored. Also used in the browser |
 | `save.ts` | Checking and saving changes |
 | `command.ts`, `commands/` | Its slash commands |
 | `tab.tsx` | Its tab on the dashboard |
 | `actions.ts` | What that tab can ask the server to do |
 
-A new command also has to be added to the list in `src/bot/commands.ts`.
+### Adding things
+
+- **A command**: make a file with `export default defineCommand({ … })`, and add it to the list in `src/bot/commands.ts`. `slash()`, `subcommand()`, `named()` and `required()` in `src/bot/command.ts` make its options.
+- **Answers**: `src/bot/helpers/replies.ts` has private replies, buttons, rows and files. Throw a `CommandError` to tell the user what is wrong.
+- **Something the bot does by itself**: put its events, timers and buttons in `defineSystem({ … })`, and add the system to `src/bot/systems.ts`. They run in the order of that list.
+- **Something a server can set up**: `src/systems/shared/save.ts` saves and deletes it, and `src/systems/shared/input.ts` has the checks.
+- **A dashboard tab**: `useForm()` or `useItemForm()` in `src/website/dashboard/form.ts` keeps what is being edited: `<Input label="Name" {...form.text('name')} />`. Add the tab to the list in `server-panel.tsx`.
 
 After changing `prisma/schema.prisma`, run `npm run db:migrate`.
 
