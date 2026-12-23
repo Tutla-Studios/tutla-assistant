@@ -1,5 +1,5 @@
 import type { ChatInputCommandInteraction } from 'discord.js'
-import { addCoins, hasCoins } from './wallet'
+import { addCoins, getAccount, takeCoins } from './wallet'
 
 interface Bet<T> {
   roll: () => T
@@ -16,14 +16,15 @@ interface Bet<T> {
 export async function playBet<T>(ctx: ChatInputCommandInteraction, { roll, plain, won, lost, pays }: Bet<T>): Promise<void> {
   const coins = ctx.options.getInteger('coins')
   if (coins === null) return void (await ctx.reply(plain(roll())))
-  if (!(await hasCoins(ctx.user.id, coins))) return void (await ctx.reply(`You do not have ${coins} coins to bet`))
+  // The bet is taken first, and comes back with a win.
+  await getAccount(ctx.user.id)
+  if (!(await takeCoins(ctx.user.id, coins))) return void (await ctx.reply(`You do not have ${coins} coins to bet`))
 
   const result = roll()
   if (result === roll()) {
-    await addCoins(ctx.user.id, coins * pays)
+    await addCoins(ctx.user.id, coins + coins * pays)
     await ctx.reply(`${won(result)} and won ${coins * pays}`)
   } else {
-    await addCoins(ctx.user.id, -coins)
     await ctx.reply(`${lost(result)} and lost it all :(`)
   }
 }
