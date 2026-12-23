@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
-import { ogImage, OG_SIZE } from '../../og'
-import { getCommandPages } from '../catalog'
+import { ogImage, OG_SIZE } from '@/website/shared/og'
+import { getCommandPages } from '@/website/commands/catalog'
 
 export const alt = 'A command of Tutla Assistant'
 export const size = OG_SIZE

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { Button, EmptyState } from '@tutla/design'
-import { Shell } from './shell'
+import { Shell } from '@/website/shared/shell'
 
 export const metadata: Metadata = { title: 'Not found' }
 

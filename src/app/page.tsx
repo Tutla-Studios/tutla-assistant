@@ -1,14 +1,14 @@
 import { cookies } from 'next/headers'
 import { connection } from 'next/server'
-import { getGuides } from '@/lib/guides'
-import { pageMeta, SITE_NAME } from '@/lib/seo'
-import { premiumUrl, siteUrl } from '@/lib/urls'
-import { getCatalog, getCategories } from './commands/catalog'
-import { CATEGORIES, CommandCategory } from '@/bot/commands/types'
-import Home from './home'
-import { COOKIE } from './intro/cookie'
-import { JsonLd } from './json-ld'
-import { DISCORD, GITHUB } from './links'
+import { getGuides } from '@/lib/site/guides'
+import { pageMeta, SITE_NAME } from '@/lib/site/seo'
+import { premiumUrl, siteUrl } from '@/lib/site/urls'
+import { getCatalog, getCategories } from '@/website/commands/catalog'
+import { CATEGORIES, CommandCategory } from '@/bot/command-types'
+import Home from '@/website/home/home'
+import { COOKIE } from '@/website/intro/cookie'
+import { JsonLd } from '@/website/shared/json-ld'
+import { DISCORD, GITHUB } from '@/website/shared/links'
 
 /** The commands that show best what the bot can do, in this order. The rest is on /commands. */
 const FEATURED = [

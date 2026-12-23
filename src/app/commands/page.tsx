@@ -1,6 +1,6 @@
-import { pageMeta } from '@/lib/seo'
-import { getCatalog } from './catalog'
-import CommandList from './command-list'
+import { pageMeta } from '@/lib/site/seo'
+import { getCatalog } from '@/website/commands/catalog'
+import CommandList from '@/website/commands/command-list'
 
 export const metadata = pageMeta({
   title: 'Discord Bot Commands',

@@ -1,12 +1,12 @@
 import { Client, Events, GatewayIntentBits, Partials } from 'discord.js'
-import { setDiscordClient } from '@/lib/bot'
-import { deployCommands } from './commands'
-import { installLogCapture } from './utils/logs'
-import { execute as onReady } from './events/ready'
-import { execute as onMessageCreate } from './events/messageCreate'
-import { execute as onInteractionCreate } from './events/interactionCreate'
-import { registerServerFeatures } from './server'
-import { registerLogging } from './logging/handlers'
+import { setDiscordClient } from '@/lib/discord/bot'
+import { deployCommands } from '@/bot/commands'
+import { installLogCapture } from './log-capture'
+import { execute as onReady } from '@/bot/events/ready'
+import { execute as onMessageCreate } from '@/bot/events/messageCreate'
+import { execute as onInteractionCreate } from '@/bot/events/interactionCreate'
+import { registerServerFeatures } from '@/bot/events/serverEvents'
+import { registerLogging } from '@/systems/logging/handlers'
 
 /**
  * Privileged intents have to be switched on in the developer portal, and Discord refuses the whole

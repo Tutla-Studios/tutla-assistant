@@ -1,8 +1,8 @@
 'use client'
 
 import { Button, EmptyState } from '@tutla/design'
-import { SiteNavbar } from '../site'
-import { wrap } from '../wrap'
+import { SiteNavbar } from '@/website/shared/site'
+import { wrap } from '@/website/shared/wrap'
 
 export default function DashboardError({ reset }: { error: Error; reset: () => void }) {
   return (

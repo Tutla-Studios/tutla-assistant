@@ -1,4 +1,4 @@
-import { ogImage, OG_SIZE } from './og'
+import { ogImage, OG_SIZE } from '@/website/shared/og'
 
 export const alt = 'Tutla Assistant, a free Discord bot'
 export const size = OG_SIZE

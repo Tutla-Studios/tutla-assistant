@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { Button, EmptyState } from '@tutla/design'
-import { getGuides } from '@/lib/guides'
-import { breadcrumbs, pageMeta } from '@/lib/seo'
-import { GuideCards, PageTitle } from '../content'
-import { JsonLd } from '../json-ld'
-import { Shell } from '../shell'
+import { getGuides } from '@/lib/site/guides'
+import { breadcrumbs, pageMeta } from '@/lib/site/seo'
+import { GuideCards, PageTitle } from '@/website/shared/content'
+import { JsonLd } from '@/website/shared/json-ld'
+import { Shell } from '@/website/shared/shell'
 
 export async function generateMetadata(): Promise<Metadata> {
   await connection()

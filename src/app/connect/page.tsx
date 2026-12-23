@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import { Avatar, Button, Note, PageHeader, Panel } from '@tutla/design'
-import { requireViewer } from '@/lib/viewer'
-import { accountUrl, connectDiscordUrl } from '@/lib/urls'
-import { Shell, text } from '../shell'
-import { NOINDEX } from '@/lib/seo'
+import { requireViewer } from '@/lib/account/viewer'
+import { accountUrl, connectDiscordUrl } from '@/lib/site/urls'
+import { Shell, text } from '@/website/shared/shell'
+import { NOINDEX } from '@/lib/site/seo'
 
 export const metadata: Metadata = { title: 'Connect Discord', robots: NOINDEX }
 

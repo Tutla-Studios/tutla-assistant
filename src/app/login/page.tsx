@@ -2,10 +2,10 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { Button, Note, PageHeader, Panel } from '@tutla/design'
-import { auth } from '@/lib/auth'
-import { safeNext, sessionAccountId } from '@/lib/viewer'
-import { Shell, text } from '../shell'
-import { NOINDEX } from '@/lib/seo'
+import { auth } from '@/lib/account/auth'
+import { safeNext, sessionAccountId } from '@/lib/account/viewer'
+import { Shell, text } from '@/website/shared/shell'
+import { NOINDEX } from '@/lib/site/seo'
 
 export const metadata: Metadata = { title: 'Sign in', robots: NOINDEX }
 

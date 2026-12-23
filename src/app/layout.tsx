@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import '@tutla/design/styles'
 import { BackgroundGrid } from '@tutla/design/animations'
-import { SITE_NAME } from '@/lib/seo'
-import { siteUrl } from '@/lib/urls'
+import { SITE_NAME } from '@/lib/site/seo'
+import { siteUrl } from '@/lib/site/urls'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),

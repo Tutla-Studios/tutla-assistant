@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
-import { ogImage, OG_SIZE } from '../../og'
-import { CONTENT } from '../content'
-import { FEATURES } from '../list'
+import { ogImage, OG_SIZE } from '@/website/shared/og'
+import { CONTENT } from '@/website/features/content'
+import { FEATURES } from '@/website/features/list'
 
 export const alt = 'A feature of Tutla Assistant'
 export const size = OG_SIZE

@@ -1,8 +1,8 @@
 import type { MetadataRoute } from 'next'
-import { getGuides } from '@/lib/guides'
-import { siteUrl } from '@/lib/urls'
-import { getCommandPages } from './commands/catalog'
-import { FEATURES } from './features/list'
+import { getGuides } from '@/lib/site/guides'
+import { siteUrl } from '@/lib/site/urls'
+import { getCommandPages } from '@/website/commands/catalog'
+import { FEATURES } from '@/website/features/list'
 
 // The address of the site is only known at runtime, not while the Docker image builds.
 export const dynamic = 'force-dynamic'

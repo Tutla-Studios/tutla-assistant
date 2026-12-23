@@ -30,10 +30,27 @@ The website is on http://localhost:3000. The bot and the website are one Next.js
 
 | Folder | What is in it |
 | --- | --- |
-| `src/bot` | The Discord bot. Commands are in `src/bot/commands` |
-| `src/app` | The website and the dashboard |
-| `src/lib` | What both of them use |
+| `src/systems` | One folder for each system, like tickets, levels or music, with everything about it |
+| `src/systems/shared` | What the systems of a server have in common |
+| `src/commands` | The small commands, in a folder for each category |
+| `src/bot` | Starting the bot, its events, the list of commands, and helpers |
+| `src/app` | The addresses of the website, as Next.js needs them |
+| `src/website` | What is on those pages, and the frame of the dashboard |
+| `src/lib` | Accounts, the database, messages and other things both the bot and the website use |
 | `prisma` | The database |
+
+The files in a system's folder have the same names everywhere. Most have only some of them:
+
+| File | What is in it |
+| --- | --- |
+| `<system>.ts` | What the bot does |
+| `types.ts` | What is stored. Also used in the browser |
+| `save.ts` | Checking and saving changes |
+| `command.ts`, `commands/` | Its slash commands |
+| `tab.tsx` | Its tab on the dashboard |
+| `actions.ts` | What that tab can ask the server to do |
+
+A new command also has to be added to the list in `src/bot/commands.ts`.
 
 After changing `prisma/schema.prisma`, run `npm run db:migrate`.
 
@@ -48,8 +65,8 @@ The guides on [assistant.tutla.net/guides](https://assistant.tutla.net/guides) a
 
 ## Search engines
 
-- `pageMeta()` in `src/lib/seo.ts` makes the title, description, canonical address and link preview of a page. Use it on every public page.
+- `pageMeta()` in `src/lib/site/seo.ts` makes the title, description, canonical address and link preview of a page. Use it on every public page.
 - Pages for people who are signed in have `robots: NOINDEX`.
-- Features are listed in `src/app/features/list.ts`, and their text is in `content.ts` next to it. A new one also needs its tag in `QuickTags.tsx` of the tutla.net repository.
+- Features are listed in `src/website/features/list.ts`, and their text is in `content.ts` next to it. A new one also needs its tag in `QuickTags.tsx` of the tutla.net repository.
 - Every command gets a page from its own description and options. Commands in the Fun and Bot categories are kept out of search results.
 - `NEXT_PUBLIC_BASE_URL` has to be the public address of the website, or the sitemap and canonical addresses are wrong.

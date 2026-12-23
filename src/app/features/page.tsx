@@ -1,10 +1,10 @@
 import { connection } from 'next/server'
-import { breadcrumbs, pageMeta } from '@/lib/seo'
-import { AddButtons, Card, grid, PageTitle } from '../content'
-import { JsonLd } from '../json-ld'
-import { Shell } from '../shell'
-import { CONTENT } from './content'
-import { FEATURES } from './list'
+import { breadcrumbs, pageMeta } from '@/lib/site/seo'
+import { AddButtons, Card, grid, PageTitle } from '@/website/shared/content'
+import { JsonLd } from '@/website/shared/json-ld'
+import { Shell } from '@/website/shared/shell'
+import { CONTENT } from '@/website/features/content'
+import { FEATURES } from '@/website/features/list'
 
 export const metadata = pageMeta({
   title: 'Discord Bot Features',

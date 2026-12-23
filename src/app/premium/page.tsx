@@ -2,14 +2,14 @@
 import '@/bot/commands'
 import { connection } from 'next/server'
 import { Button } from '@tutla/design'
-import { PREMIUM_DAILY_COINS, PREMIUM_DAILY_XP } from '@/bot/commands/economy/daily'
-import { OPS } from '@/bot/studio/ops'
-import { breadcrumbs, pageMeta } from '@/lib/seo'
-import { shopUrl } from '@/lib/urls'
-import { getCatalog, getCommandPages } from '../commands/catalog'
-import { Block, Card, grid, PageTitle } from '../content'
-import { JsonLd } from '../json-ld'
-import { Shell } from '../shell'
+import { PREMIUM_DAILY_COINS, PREMIUM_DAILY_XP } from '@/systems/economy/commands/daily'
+import { OPS } from '@/systems/studio/ops'
+import { breadcrumbs, pageMeta } from '@/lib/site/seo'
+import { shopUrl } from '@/lib/site/urls'
+import { getCatalog, getCommandPages } from '@/website/commands/catalog'
+import { Block, Card, grid, PageTitle } from '@/website/shared/content'
+import { JsonLd } from '@/website/shared/json-ld'
+import { Shell } from '@/website/shared/shell'
 
 export const metadata = pageMeta({
   title: 'Tutla Premium for Discord',

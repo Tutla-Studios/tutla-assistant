@@ -88,7 +88,7 @@ model DiscordUser {
 }
 
 /// Local copy of a Tutla account that has signed in here, with the Discord account connected to it.
-/// The account site is the source of truth; src/lib/account.ts refreshes this (cached in Redis).
+/// The account site is the source of truth; src/lib/account/account.ts refreshes this (cached in Redis).
 model TutlaAccount {
   /// User ID on account.tutla.net
   id               String  @id
@@ -110,7 +110,7 @@ model TutlaAccount {
   @@map("tutla_account")
 }
 
-/// One configured setting of a Discord server. Keys are defined in src/bot/settings.
+/// One configured setting of a Discord server. Keys are defined in src/systems/settings.
 model ServerSetting {
   guildId   String
   key       String
@@ -122,7 +122,7 @@ model ServerSetting {
   @@map("server_setting")
 }
 
-/// Where a server's events are logged. Events are defined in src/bot/logging/events.ts.
+/// Where a server's events are logged. Events are defined in src/systems/logging/events.ts.
 model ServerLogging {
   guildId         String   @id
   /// Where events without a channel of their own go.
@@ -145,7 +145,7 @@ model ServerGreeting {
   kind      String
   enabled   Boolean  @default(true)
   channelId String?
-  /// MessageSpec, see src/lib/message-spec.ts
+  /// MessageSpec, see src/lib/messages/message-spec.ts
   message   Json
   /// MessageSpec sent to the new member directly. Welcome only.
   dm        Json?
@@ -226,7 +226,7 @@ model StarredMessage {
   messageId    String
   channelId    String
   count        Int
-  /// The variables of the message (src/lib/template.ts), so the board can be drawn without asking Discord for it.
+  /// The variables of the message (src/lib/messages/template.ts), so the board can be drawn without asking Discord for it.
   values       Json
   /// "log" mode: the bot's message about it.
   logMessageId String?

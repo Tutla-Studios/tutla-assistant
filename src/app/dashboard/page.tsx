@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
-import { prisma } from '@/lib/prisma'
-import { requireViewer } from '@/lib/viewer'
-import { listServers } from '@/lib/servers'
-import { AdminLevel } from '@/lib/admin-levels'
-import { hasPremium } from '@/lib/premium'
-import { accountUrl } from '@/lib/urls'
-import { Shell } from '../shell'
-import ServerList from './server-list'
-import { NOINDEX } from '@/lib/seo'
+import { prisma } from '@/lib/database/prisma'
+import { requireViewer } from '@/lib/account/viewer'
+import { listServers } from '@/lib/discord/servers'
+import { AdminLevel } from '@/lib/account/admin-levels'
+import { hasPremium } from '@/lib/account/premium'
+import { accountUrl } from '@/lib/site/urls'
+import { Shell } from '@/website/shared/shell'
+import ServerList from '@/website/dashboard/server-list'
+import { NOINDEX } from '@/lib/site/seo'
 
 export const metadata: Metadata = { title: 'Dashboard', robots: NOINDEX }
 

@@ -1,5 +1,5 @@
 import { ActivityType, PresenceUpdateStatus, type Client } from 'discord.js'
-import { loadQotd, startDailyLoop } from '@/bot/utils/feed'
+import { loadQotd, startDailyLoop } from '@/bot/daily'
 
 export async function execute(client: Client<true>) {
   console.log(`Discord bot ready: ${client.user.tag}`)

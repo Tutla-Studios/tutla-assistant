@@ -1,0 +1,41 @@
+/** The one way for the dashboard to change a server. Not a 'use server' file: everything exported from one of those can be called from the browser. */
+import { revalidatePath } from 'next/cache'
+import { unstable_rethrow } from 'next/navigation'
+import { AccountUnavailableError, type LinkedAccount } from '@/lib/account/account'
+import { hasPremium } from '@/lib/account/premium'
+import { requireViewer } from '@/lib/account/viewer'
+import { botGuild, serverAccess } from '@/lib/discord/servers'
+import { SettingError } from '@/systems/settings/builder'
+import type { Editor } from '@/systems/shared/input'
+
+export type ActionResult = { ok: true; url?: string; note?: string } | { ok: false; error: string }
+
+/**
+ * Run a change to a server, after checking that the signed-in user may make it. Server actions can be
+ * called by anyone with any arguments, so nothing from the page is trusted here. That is also why they take `unknown`.
+ */
+export async function change(
+  guildId: unknown,
+  need: 'team' | 'admin',
+  /** May return a link, or `{ note }`, to show with the result. */
+  run: (guild: NonNullable<ReturnType<typeof botGuild>>, viewer: LinkedAccount, editor: Editor) => Promise<unknown>,
+): Promise<ActionResult> {
+  let result: unknown
+  try {
+    if (typeof guildId !== 'string' || !/^\d{15,21}$/.test(guildId)) throw new SettingError('Unknown server.')
+    const viewer = await requireViewer(`/dashboard/${guildId}`)
+    const guild = botGuild(guildId)
+    const access = guild && (await serverAccess(guild, viewer))
+    if (!guild || !access) throw new SettingError("You can't change this server.")
+    if (need === 'admin' && access !== 'admin') throw new SettingError('Only people who can manage the Discord server can do this.')
+    result = await run(guild, viewer, { premium: await hasPremium(viewer), admin: access === 'admin' })
+  } catch (err) {
+    unstable_rethrow(err) // redirects
+    if (err instanceof SettingError || err instanceof AccountUnavailableError) return { ok: false, error: err.message }
+    console.error('Dashboard action failed:', err)
+    return { ok: false, error: 'Something went wrong. Please try again.' }
+  }
+  revalidatePath(`/dashboard/${guildId}`)
+  const note = result && typeof result === 'object' && 'note' in result ? String(result.note) : undefined
+  return { ok: true, ...(typeof result === 'string' ? { url: result } : {}), ...(note ? { note } : {}) }
+}
