@@ -1,8 +1,10 @@
 /** /suggest and /report: the same window, for ideas and for bugs. Anyone can use them, without a Tutla account. */
-import { LabelBuilder, ModalBuilder, SlashCommandBuilder, TextInputBuilder, TextInputStyle, type AutocompleteInteraction, type ChatInputCommandInteraction, type ModalSubmitInteraction } from 'discord.js'
+import { LabelBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, type AutocompleteInteraction, type ChatInputCommandInteraction, type ModalSubmitInteraction } from 'discord.js'
+import { defineCommand, named, slash, type Command } from '@/bot/command'
 import { infoEmbed } from '@/bot/helpers/embeds'
 import { CommandError } from '@/bot/helpers/errors'
 import { clip } from '@/bot/helpers/text'
+import { NO_PINGS } from '@/bot/helpers/replies'
 import { allProjects, createReport, type Importance, type ReportType } from './api'
 import { findProject, IMPORTANCES, reportEmbed, reportView } from './views'
 
@@ -16,6 +18,7 @@ export async function suggestProjects(ctx: AutocompleteInteraction, archived = f
 interface Texts {
   name: string
   type: ReportType
+  help: string
   description: string
   window: string
   authorOption: string
@@ -23,12 +26,10 @@ interface Texts {
   detailsHint: string
 }
 
-export function submitCommand(t: Texts) {
-  const data = new SlashCommandBuilder()
-    .setName(t.name)
-    .setDescription(t.description)
+export function submitCommand(t: Texts): Command {
+  const data = slash(t.name, t.description)
     .addStringOption((o) => o.setName('project').setDescription('The Tutla project it is about').setRequired(true).setAutocomplete(true).setMaxLength(100))
-    .addUserOption((o) => o.setName('author').setDescription(t.authorOption))
+    .addUserOption(named('author', t.authorOption))
     .addStringOption((o) =>
       o.setName('importance').setDescription('How important it is. Medium if you leave it out').addChoices(Object.entries(IMPORTANCES).map(([value, name]) => ({ name, value }))),
     )
@@ -70,7 +71,7 @@ export function submitCommand(t: Texts) {
       if (!report) throw new CommandError('That project no longer exists.')
       // Sent: from here on, nothing may say that it failed.
       const shown = await reportView(report.id).catch(() => ({ embeds: [reportEmbed(report)] }))
-      await i.editReply({ content: t.type === 'IDEA' ? 'Thanks, your idea is on the tracker.' : 'Thanks, your bug report is on the tracker.', ...shown, allowedMentions: { parse: [] } })
+      await i.editReply({ content: t.type === 'IDEA' ? 'Thanks, your idea is on the tracker.' : 'Thanks, your bug report is on the tracker.', ...shown, allowedMentions: NO_PINGS })
     } catch (err) {
       if (!(err instanceof CommandError)) console.error(`/${t.name} failed:`, err)
       // They may have written a lot: give it back.
@@ -82,5 +83,5 @@ export function submitCommand(t: Texts) {
     }
   }
 
-  return { data, execute, modal, autocomplete: (ctx: AutocompleteInteraction) => suggestProjects(ctx) }
+  return defineCommand({ category: 'Bot', help: t.help, cooldown: 10, data, execute, modal, autocomplete: (ctx) => suggestProjects(ctx) })
 }

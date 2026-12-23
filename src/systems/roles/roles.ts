@@ -1,16 +1,19 @@
 /** Roles for everyone who joins, and roles members choose themselves. */
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder,
-  type AnySelectMenuInteraction, type ButtonInteraction, type Guild, type GuildMember, type Message, type MessageActionRowComponentBuilder, type PartialMessage, type User,
+    ActionRowBuilder, StringSelectMenuBuilder,
+    type AnySelectMenuInteraction, type ButtonInteraction, type Guild, type GuildMember, type Message, type MessageActionRowComponentBuilder, type PartialMessage, type User
 } from 'discord.js'
 import { SettingError } from '@/systems/settings/builder'
 import { CommandError } from '@/bot/helpers/errors'
+import { NO_PINGS, row, rows, button } from '@/bot/helpers/replies'
 import type { AutoRoleConfig, ReactionRoleConfig, RoleOption } from './types'
 import { prisma } from '@/lib/database/prisma'
 import { emojiKey, getConfig } from '@/systems/shared/config'
-import { giveable, json, line, maybeEmoji, object, objects, oneOf, saved } from '@/systems/shared/input'
+import { giveable, json, line, maybeEmoji, object, objects, oneOf } from '@/systems/shared/input'
 import { parseSpec } from '@/systems/shared/messages'
-import { putPanel, removePanel } from '@/systems/shared/panels'
+import { changing, deletePanel, savePanel, stored, type Kind } from '@/systems/shared/save'
+import { defineSystem } from '@/systems/shared/system'
+import { saveSingle } from '@/systems/shared/save'
 
 // ── autoroles ────────────────────────────────────────────────────────────────
 
@@ -22,11 +25,11 @@ export async function saveAutoRoles(guild: Guild, raw: unknown): Promise<AutoRol
     botRoleIds: 'botRoleIds' in input ? giveable(guild, input.botRoleIds, now.botRoleIds) : now.botRoleIds,
   }
   const data = { roleIds: json(next.roleIds), botRoleIds: json(next.botRoleIds) }
-  await saved(guild, prisma.autoRole.upsert({ where: { guildId: guild.id }, update: data, create: { guildId: guild.id, ...data } }))
+  await saveSingle(guild, prisma.autoRole, data)
   return next
 }
 
-export async function giveAutoRoles(member: GuildMember): Promise<void> {
+async function giveAutoRoles(member: GuildMember): Promise<void> {
   const { autoRoles } = await getConfig(member.guild.id)
   const ids = (member.user.bot ? autoRoles.botRoleIds : autoRoles.roleIds).filter((id) => member.guild.roles.cache.get(id)?.editable)
   if (ids.length) await member.roles.add(ids, 'Autorole').catch((err) => console.warn(`Can't give a new member of ${member.guild.name} their roles:`, err.message))
@@ -35,13 +38,12 @@ export async function giveAutoRoles(member: GuildMember): Promise<void> {
 // ── reaction roles ───────────────────────────────────────────────────────────
 
 export const MAX_ROLE_MESSAGES = 25
+const KIND: Kind = { one: 'message', many: 'reaction role messages', max: MAX_ROLE_MESSAGES }
 
 export async function saveReactionRole(guild: Guild, id: unknown, raw: unknown): Promise<void> {
   const input = object(raw)
   const { reactionRoles } = await getConfig(guild.id)
-  const now = reactionRoles.find((r) => r.id === id)
-  if (id !== null && !now) throw new SettingError('That message no longer exists.')
-  if (!now && reactionRoles.length >= MAX_ROLE_MESSAGES) throw new SettingError(`A server can have at most ${MAX_ROLE_MESSAGES} reaction role messages.`)
+  const now = changing(reactionRoles, id, KIND)
 
   const style = oneOf(input.style, ['buttons', 'dropdown', 'reactions'], 'Choose buttons, a menu or reactions.')
   const rows = objects(input.options, style === 'reactions' ? 20 : 25, 'roles')
@@ -65,24 +67,12 @@ export async function saveReactionRole(guild: Guild, id: unknown, raw: unknown):
     mode: oneOf(input.mode, ['toggle', 'single', 'keep'], 'Choose how the roles work.'),
     options,
   }
-  const data = { ...next, message: json(next.message), options: json(next.options) }
-  // The buttons have the ID in them, so a new one is saved before it is posted.
-  const row = now ?? (await prisma.reactionRole.create({ data: { guildId: guild.id, ...data } }))
-  try {
-    const message = await putPanel(guild, now, next.channelId, next.message, roleComponents({ ...next, id: row.id }))
-    await saved(guild, prisma.reactionRole.update({ where: { id: row.id }, data: { ...data, messageId: message.id } }))
-    void syncReactions(message, style === 'reactions' ? options : [], now?.style === 'reactions' ? now.options : [])
-  } catch (err) {
-    if (!now) await prisma.reactionRole.delete({ where: { id: row.id } })
-    throw err
-  }
+  const message = await savePanel(guild, prisma.reactionRole, now, stored(next), next.message, (id) => roleComponents({ ...next, id }))
+  void syncReactions(message, style === 'reactions' ? options : [], now?.style === 'reactions' ? now.options : [])
 }
 
 export async function deleteReactionRole(guild: Guild, id: unknown): Promise<void> {
-  const now = (await getConfig(guild.id)).reactionRoles.find((r) => r.id === id)
-  if (!now) throw new SettingError('That message no longer exists.')
-  await saved(guild, prisma.reactionRole.deleteMany({ where: { id: now.id, guildId: guild.id } }))
-  await removePanel(guild, now)
+  await deletePanel(guild, prisma.reactionRole, (await getConfig(guild.id)).reactionRoles, id, KIND)
 }
 
 type Panel = Pick<ReactionRoleConfig, 'id' | 'style' | 'mode' | 'options'>
@@ -96,17 +86,13 @@ function roleComponents({ id, style, mode, options }: Panel): ActionRowBuilder<M
       .setMinValues(0)
       .setMaxValues(mode === 'single' ? 1 : options.length)
       .addOptions(options.map((o) => ({ label: o.label, value: o.roleId, ...(o.emoji ? { emoji: o.emoji } : {}) })))
-    return [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(menu)]
+    return [row(menu)]
   }
-  return rowsOf(options.map((o) => {
-    const button = new ButtonBuilder().setCustomId(`roles:${id}:${o.roleId}`).setLabel(o.label).setStyle(ButtonStyle.Secondary)
-    return o.emoji ? button.setEmoji(o.emoji) : button
+  return rows(options.map((o) => {
+    const b = button(`roles:${id}:${o.roleId}`, o.label)
+    return o.emoji ? b.setEmoji(o.emoji) : b
   }))
 }
-
-/** Buttons, five in a row. */
-export const rowsOf = (buttons: ButtonBuilder[]) =>
-  Array.from({ length: Math.ceil(buttons.length / 5) }, (_, i) => new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(buttons.slice(i * 5, i * 5 + 5)))
 
 const reactionOf = (message: Message, key: string) => message.reactions.cache.find((r) => emojiKey(r.emoji) === key)
 
@@ -142,7 +128,7 @@ async function find(guild: Guild, id: string | undefined): Promise<ReactionRoleC
 }
 
 /** "roles:<id>:<role>" for a button, "roles:<id>" for a menu. */
-export async function onRoleComponent(i: ButtonInteraction | AnySelectMenuInteraction): Promise<void> {
+async function onRoleComponent(i: ButtonInteraction | AnySelectMenuInteraction): Promise<void> {
   if (!i.inCachedGuild()) return
   await i.deferReply({ ephemeral: true })
   const [, id, roleId] = i.customId.split(':')
@@ -157,10 +143,10 @@ export async function onRoleComponent(i: ButtonInteraction | AnySelectMenuIntera
     const chosen = i.values.filter((r) => ids.includes(r))
     text = await apply(i.member, panel, chosen, ids.filter((r) => !chosen.includes(r)))
   }
-  await i.editReply({ content: text, allowedMentions: { parse: [] } })
+  await i.editReply({ content: text, allowedMentions: NO_PINGS })
 }
 
-export async function onRoleReaction(message: Message | PartialMessage, key: string, user: { id: string; bot?: boolean | null }, added: boolean): Promise<void> {
+async function onRoleReaction(message: Message | PartialMessage, key: string, user: { id: string; bot?: boolean | null }, added: boolean): Promise<void> {
   const guild = message.guild
   if (!guild || user.id === guild.client.user.id) return
   const panel = (await getConfig(guild.id)).reactionRoles.find((r) => r.messageId === message.id && r.style === 'reactions')
@@ -174,3 +160,9 @@ export async function onRoleReaction(message: Message | PartialMessage, key: str
   const full = others.length && message.partial ? await message.fetch().catch(() => null) : (message as Message)
   for (const o of others) await (full && reactionOf(full, o.emojiKey))?.users.remove(user as User).catch(() => null)
 }
+
+export const roles = defineSystem({
+  onMemberJoin: giveAutoRoles,
+  onReaction: onRoleReaction,
+  components: { roles: async (i) => void (i.isModalSubmit() || (await onRoleComponent(i))) },
+})

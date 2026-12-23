@@ -1,15 +1,10 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
+import { replyWith } from '@/bot/helpers/replies'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Fun
-export const help = 'Declares the chat dead, with a timestamp.'
+export default defineCommand({
+  category: 'Fun',
+  help: 'Declares the chat dead, with a timestamp.',
+  data: slash('chatded', 'Show current time with chat ded message'),
 
-export const data = new SlashCommandBuilder()
-  .setName('chatded')
-  .setDescription('Show current time with chat ded message')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const now = new Date().toISOString().replace('T', ' ').slice(0, 19)
-  await ctx.reply(`Chat ded - \`${now} UTC\``)
-}
+  execute: replyWith(() => `Chat ded - \`${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC\``),
+})

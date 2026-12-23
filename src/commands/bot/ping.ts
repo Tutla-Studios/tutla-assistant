@@ -1,16 +1,12 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Bot
-export const help = 'Checks whether the bot is online and responding.'
+export default defineCommand({
+  category: 'Bot',
+  help: 'Checks whether the bot is online and responding.',
+  data: slash('ping', 'Check if the bot is alive'),
 
-export const data = new SlashCommandBuilder()
-  .setName('ping')
-  .setDescription('Check if the bot is alive')
-  
-
-export async function execute(interaction: ChatInputCommandInteraction) {
-  const latency = Date.now() - interaction.createdTimestamp
-  await interaction.reply(`Pong! \`${latency}ms\``)
-}
+  async execute(interaction) {
+    const latency = Date.now() - interaction.createdTimestamp
+    await interaction.reply(`Pong! \`${latency}ms\``)
+  },
+})

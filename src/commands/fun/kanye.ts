@@ -1,15 +1,10 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
 import { fetchJson } from '@/bot/helpers/http'
+import { replyWith } from '@/bot/helpers/replies'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Fun
+export default defineCommand({
+  category: 'Fun',
+  data: slash('kanye', 'Get a Kanye West quote'),
 
-export const data = new SlashCommandBuilder()
-  .setName('kanye')
-  .setDescription('Get a Kanye West quote')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const { quote } = await fetchJson<{ quote: string }>('https://api.kanye.rest')
-  await ctx.reply(quote)
-}
+  execute: replyWith(async () => (await fetchJson<{ quote: string }>('https://api.kanye.rest')).quote),
+})

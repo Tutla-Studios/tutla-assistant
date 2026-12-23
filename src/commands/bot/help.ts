@@ -1,34 +1,16 @@
 import {
-  SlashCommandBuilder,
-  EmbedBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  StringSelectMenuBuilder,
-  StringSelectMenuOptionBuilder,
-  ActionRowBuilder,
-  ComponentType,
-  type ChatInputCommandInteraction,
-  type StringSelectMenuInteraction,
+    EmbedBuilder,
+    ButtonBuilder, StringSelectMenuBuilder,
+    StringSelectMenuOptionBuilder,
+    ActionRowBuilder,
+    ComponentType, type StringSelectMenuInteraction
 } from 'discord.js'
-import { CommandCategory, CommandScope, commandMeta } from '@/bot/command-types'
+import { commandMeta, defineCommand, slash, named } from '@/bot/command'
 import { commands, type Command } from '@/bot/commands'
 import { TOS_URL } from '@/bot/helpers/checks'
 import { BRAND } from '@/bot/helpers/embeds'
 import { clip } from '@/bot/helpers/text'
-
-export const scope = CommandScope.All
-export const category = CommandCategory.Bot
-export const help = 'Pages through every command inside Discord. Pass a command name to look up just that one.'
-
-export const data = new SlashCommandBuilder()
-  .setName('help')
-  .setDescription('List commands or get info about a specific command')
-  .addIntegerOption((opt) =>
-    opt.setName('page').setDescription('Page number').setRequired(false).setMinValue(1),
-  )
-  .addStringOption((opt) =>
-    opt.setName('command').setDescription('Get info about a specific command').setRequired(false),
-  )
+import { button, hidden, linkButton, row } from '@/bot/helpers/replies'
 
 const ABOUT = `**Tutla Assistant** is a multi-purpose Discord bot built by TutlaMC.
 It offers tools, utility commands, and more — all accessible as a user-installable app.
@@ -100,18 +82,12 @@ function buildPages(): EmbedBuilder[] {
 }
 
 function buildPaginationRow(page: number, total: number) {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId('help_prev')
-      .setLabel('◀')
-      .setStyle(ButtonStyle.Secondary)
+  return row(
+    button('help_prev', '◀')
       .setDisabled(page === 0),
-    new ButtonBuilder()
-      .setCustomId('help_next')
-      .setLabel('▶')
-      .setStyle(ButtonStyle.Secondary)
+    button('help_next', '▶')
       .setDisabled(page === total - 1),
-  )
+)
 }
 
 function buildMenuRow() {
@@ -135,25 +111,16 @@ function buildMenuRow() {
         .setEmoji('📜')
         .setValue('tos'),
     )
-  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)
+  return row(menu)
 }
 
 export function buildAddBotRow() {
   const clientId = process.env.DISCORD_CLIENT_ID ?? ''
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setLabel('Use me anywhere')
-      .setStyle(ButtonStyle.Link)
-      .setURL(`https://discord.com/oauth2/authorize?client_id=${clientId}&integration_type=1&scope=applications.commands`),
-    new ButtonBuilder()
-      .setLabel('Use me in your server')
-      .setStyle(ButtonStyle.Link)
-      .setURL(`https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&integration_type=0&scope=applications.commands+bot`),
-    new ButtonBuilder()
-      .setLabel('Add without permissions')
-      .setStyle(ButtonStyle.Link)
-      .setURL(`https://discord.com/oauth2/authorize?client_id=${clientId}&integration_type=0&scope=applications.commands+bot`),
-  )
+  return row(
+    linkButton('Use me anywhere', `https://discord.com/oauth2/authorize?client_id=${clientId}&integration_type=1&scope=applications.commands`),
+    linkButton('Use me in your server', `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=8&integration_type=0&scope=applications.commands+bot`),
+    linkButton('Add without permissions', `https://discord.com/oauth2/authorize?client_id=${clientId}&integration_type=0&scope=applications.commands+bot`),
+)
 }
 
 // ── select handler ────────────────────────────────────────────────────────────
@@ -162,7 +129,7 @@ async function handleMenuSelect(i: StringSelectMenuInteraction) {
   const value = i.values[0]
 
   if (value === 'about') {
-    await i.reply({ content: ABOUT, ephemeral: true })
+    await i.reply(hidden(ABOUT))
     return
   }
 
@@ -176,82 +143,88 @@ async function handleMenuSelect(i: StringSelectMenuInteraction) {
   }
 
   if (value === 'tos') {
-    await i.reply({ content: `You can read the terms and conditions at ${TOS_URL}`, ephemeral: true })
+    await i.reply(hidden(`You can read the terms and conditions at ${TOS_URL}`))
   }
 }
 
-// ── command ───────────────────────────────────────────────────────────────────
+export default defineCommand({
+  category: 'Bot',
+  help: 'Pages through every command inside Discord. Pass a command name to look up just that one.',
+  data: slash('help', 'List commands or get info about a specific command')
+    .addIntegerOption((opt) =>
+      opt.setName('page').setDescription('Page number').setRequired(false).setMinValue(1),
+    )
+    .addStringOption(named('command', 'Get info about a specific command')),
 
-export async function execute(interaction: ChatInputCommandInteraction) {
-  const commandName = interaction.options.getString('command')
+  // ── command ───────────────────────────────────────────────────────────────────
+  async execute(interaction) {
+    const commandName = interaction.options.getString('command')
 
-  if (commandName) {
-    const cmd = commands.get(commandName)
-    if (!cmd) {
-      await interaction.reply({ content: `Command "${commandName}" not found.`, ephemeral: true })
+    if (commandName) {
+      const cmd = commands.get(commandName)
+      if (!cmd) {
+        await interaction.reply(hidden(`Command "${commandName}" not found.`))
+        return
+      }
+      // Big groups like /studio are longer than a message, but fit in an embed.
+      await interaction.reply({ embeds: [new EmbedBuilder().setDescription(clip(describeCommand(cmd), 4096)).setColor(BRAND)], ephemeral: true })
       return
     }
-    // Big groups like /studio are longer than a message, but fit in an embed.
-    await interaction.reply({ embeds: [new EmbedBuilder().setDescription(clip(describeCommand(cmd), 4096)).setColor(BRAND)], ephemeral: true })
-    return
-  }
 
-  const pages = buildPages()
-  if (pages.length === 0) {
-    await interaction.reply({ content: 'No commands available.', ephemeral: true })
-    return
-  }
+    const pages = buildPages()
+    if (pages.length === 0) {
+      await interaction.reply(hidden('No commands available.'))
+      return
+    }
 
-  const requestedPage = (interaction.options.getInteger('page') ?? 1) - 1
-  if (requestedPage >= pages.length) {
+    const requestedPage = (interaction.options.getInteger('page') ?? 1) - 1
+    if (requestedPage >= pages.length) {
+      await interaction.reply(hidden(`No page ${requestedPage + 1}. There are only ${pages.length} page(s).`))
+      return
+    }
+
+    let currentPage = requestedPage
+
+    const buildComponents = (page: number) => {
+      const rows: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] = []
+      if (pages.length > 1) rows.push(buildPaginationRow(page, pages.length) as ActionRowBuilder<ButtonBuilder>)
+      rows.push(buildMenuRow())
+      return rows
+    }
+
+    const header = () =>
+      `Hi, I'm **Tutla Assistant** and can run the following **${commands.size}** commands:\n\`PAGE ${currentPage + 1}/${pages.length}\`\n`
+
     await interaction.reply({
-      content: `No page ${requestedPage + 1}. There are only ${pages.length} page(s).`,
-      ephemeral: true,
+      content: header(),
+      embeds: [pages[currentPage]],
+      components: buildComponents(currentPage),
     })
-    return
-  }
 
-  let currentPage = requestedPage
+    const message = await interaction.fetchReply()
+    const collector = message.createMessageComponentCollector({
+      filter: (i) => i.user.id === interaction.user.id,
+      time: 180_000,
+    })
 
-  const buildComponents = (page: number) => {
-    const rows: ActionRowBuilder<ButtonBuilder | StringSelectMenuBuilder>[] = []
-    if (pages.length > 1) rows.push(buildPaginationRow(page, pages.length) as ActionRowBuilder<ButtonBuilder>)
-    rows.push(buildMenuRow())
-    return rows
-  }
+    collector.on('collect', async (i) => {
+      if (i.componentType === ComponentType.Button) {
+        if (i.customId === 'help_prev') currentPage = Math.max(0, currentPage - 1)
+        if (i.customId === 'help_next') currentPage = Math.min(pages.length - 1, currentPage + 1)
+        await i.update({
+          content: header(),
+          embeds: [pages[currentPage]],
+          components: buildComponents(currentPage),
+        })
+      }
 
-  const header = () =>
-    `Hi, I'm **Tutla Assistant** and can run the following **${commands.size}** commands:\n\`PAGE ${currentPage + 1}/${pages.length}\`\n`
+      if (i.componentType === ComponentType.StringSelect && i.customId === 'help_menu') {
+        await handleMenuSelect(i as StringSelectMenuInteraction)
+      }
+    })
 
-  await interaction.reply({
-    content: header(),
-    embeds: [pages[currentPage]],
-    components: buildComponents(currentPage),
-  })
-
-  const message = await interaction.fetchReply()
-  const collector = message.createMessageComponentCollector({
-    filter: (i) => i.user.id === interaction.user.id,
-    time: 180_000,
-  })
-
-  collector.on('collect', async (i) => {
-    if (i.componentType === ComponentType.Button) {
-      if (i.customId === 'help_prev') currentPage = Math.max(0, currentPage - 1)
-      if (i.customId === 'help_next') currentPage = Math.min(pages.length - 1, currentPage + 1)
-      await i.update({
-        content: header(),
-        embeds: [pages[currentPage]],
-        components: buildComponents(currentPage),
-      })
-    }
-
-    if (i.componentType === ComponentType.StringSelect && i.customId === 'help_menu') {
-      await handleMenuSelect(i as StringSelectMenuInteraction)
-    }
-  })
-
-  collector.on('end', async () => {
-    await interaction.editReply({ components: [] }).catch(() => null)
-  })
-}
+    collector.on('end', async () => {
+      await interaction.editReply({ components: [] }).catch(() => null)
+    })
+  },
+})

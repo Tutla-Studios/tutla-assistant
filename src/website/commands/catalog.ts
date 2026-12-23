@@ -3,7 +3,7 @@
 import { ApplicationCommandOptionType as Opt, InteractionContextType } from 'discord.js'
 // Must come first: some commands import this module, so it has to start the import cycle.
 import { commands } from '@/bot/commands'
-import { CATEGORIES, CommandScope, commandMeta, permissionLabel, type Command, type CommandCategory } from '@/bot/command-types'
+import { CATEGORIES, CommandScope, commandMeta, permissionLabel, type Command, type CommandCategory } from '@/bot/command'
 
 export interface CommandOption {
   name: string

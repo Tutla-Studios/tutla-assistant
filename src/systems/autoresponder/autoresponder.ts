@@ -4,6 +4,8 @@ import { getConfig } from '@/systems/shared/config'
 import type { AutoResponseConfig, MatchKind } from './types'
 import { findPattern } from '@/systems/shared/pattern'
 import { buildMessage, channelValues, messageValues, serverValues, userValues } from '@/systems/shared/messages'
+import { Cooldowns } from '@/bot/helpers/timing'
+import { defineSystem } from '@/systems/shared/system'
 
 /** The most exact match wins. */
 const ORDER: readonly MatchKind[] = ['exact', 'starts', 'word', 'regex', 'contains']
@@ -39,9 +41,9 @@ function matchEnd(wanted: string, match: Exclude<MatchKind, 'regex'>, text: stri
 const REGEX_BUDGET = 100
 
 /** "<response id>:<channel id>" to when it may answer again. */
-const cooldowns = new Map<string, number>()
+const cooldowns = new Cooldowns()
 
-export async function respond(message: Message<true>): Promise<void> {
+async function respond(message: Message<true>): Promise<void> {
   const { autoResponses } = await getConfig(message.guildId)
   if (!autoResponses.length) return
   const text = message.content.trim()
@@ -62,11 +64,9 @@ export async function respond(message: Message<true>): Promise<void> {
 
   const { r, hit } = found
   const key = `${r.id}:${message.channelId}`
-  const now = Date.now()
-  if ((cooldowns.get(key) ?? 0) > now) return
+  if (cooldowns.left(key)) return
   // Never more than once a second, or the bot could be made to flood a channel.
-  cooldowns.set(key, now + Math.max(1, r.cooldown) * 1000)
-  if (cooldowns.size > 5000) for (const [k, until] of cooldowns) if (until <= now) cooldowns.delete(k)
+  cooldowns.start(key, Math.max(1, r.cooldown) * 1000)
 
   const args = text.slice(hit.end).trim()
   const words = Object.fromEntries(args.split(/\s+/).slice(0, 9).map((w, i) => [`args.${i + 1}`, w]))
@@ -87,3 +87,7 @@ export async function respond(message: Message<true>): Promise<void> {
     console.warn(`Auto response ${r.id} failed in ${message.guild.name}:`, (err as Error).message)
   }
 }
+
+export const autoresponder = defineSystem({
+  onMessage: respond,
+})

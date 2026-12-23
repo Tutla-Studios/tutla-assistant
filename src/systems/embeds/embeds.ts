@@ -6,6 +6,7 @@ import { CONTEXTS } from '@/lib/messages/template'
 import { SettingError } from '@/systems/settings/builder'
 import { json, postable } from '@/systems/shared/input'
 import { buildMessage, channelValues, parseSpec, serverValues } from '@/systems/shared/messages'
+import { refused } from '@/systems/settings/builder'
 
 export const MAX_EMBEDS = 50
 
@@ -47,7 +48,7 @@ export async function sendEmbed(guild: Guild, channelId: unknown, raw: unknown, 
   const message = await channel
     .send(buildMessage(spec, { ...nothing, ...serverValues(guild), ...channelValues(channel), ...sender }, { everyone, ping: [...spec.content.matchAll(/<@!?(\d+)>/g)].map((m) => m[1]).slice(0, 100) }))
     .catch((err: Error) => {
-      throw new SettingError(`Discord didn't accept the message: ${err.message.slice(0, 200)}`)
+      throw refused(err)
     })
   return message.url
 }

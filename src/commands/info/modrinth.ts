@@ -1,23 +1,10 @@
 import {
-  SlashCommandBuilder,
-  EmbedBuilder,
-  Colors,
-  ActionRowBuilder,
-  StringSelectMenuBuilder,
-  ComponentType,
-  type ChatInputCommandInteraction,
+    EmbedBuilder,
+    Colors, StringSelectMenuBuilder,
+    ComponentType
 } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
-
-export const scope = CommandScope.All
-export const category = CommandCategory.Info
-export const help = 'Searches Modrinth for Minecraft mods, or looks one up directly.'
-
-export const data = new SlashCommandBuilder()
-  .setName('modrinth')
-  .setDescription('Search Modrinth mods')
-  .addStringOption((o) => o.setName('mod').setDescription('Search query, or slug when direct').setRequired(true))
-  .addBooleanOption((o) => o.setName('direct').setDescription('Look up a mod by slug/ID directly'))
+import { defineCommand, slash, named, required } from '@/bot/command'
+import { hidden, row } from '@/bot/helpers/replies'
 
 const HEADERS = { 'User-Agent': 'tutla-assistant (Discord bot)' }
 
@@ -60,66 +47,74 @@ async function fetchProject(idOrSlug: string): Promise<any | null> {
   return res.ok ? res.json() : null
 }
 
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const query = ctx.options.getString('mod', true)
+export default defineCommand({
+  category: 'Info',
+  help: 'Searches Modrinth for Minecraft mods, or looks one up directly.',
+  data: slash('modrinth', 'Search Modrinth mods')
+    .addStringOption(required('mod', 'Search query, or slug when direct'))
+    .addBooleanOption(named('direct', 'Look up a mod by slug/ID directly')),
 
-  if (ctx.options.getBoolean('direct')) {
-    await ctx.reply({ content: 'Fetching mod...', ephemeral: true })
-    const project = await fetchProject(query)
-    if (project) await ctx.followUp({ content: 'Modrinth', embeds: [modEmbed(project)] })
-    else await ctx.followUp({ content: `Mod with slug \`${query}\` not found`, ephemeral: true })
-    return
-  }
+  async execute(ctx) {
+    const query = ctx.options.getString('mod', true)
 
-  await ctx.reply('Fetching modrinth mods....')
-  const res = await fetch(`https://api.modrinth.com/v2/search?query=${encodeURIComponent(query)}&limit=8`, { headers: HEADERS })
-  if (!res.ok) {
-    await ctx.editReply('Failed to get mod data')
-    return
-  }
-  const mods: any[] = ((await res.json()) as any).hits ?? []
-  if (!mods.length) {
-    await ctx.editReply(`No mods found for '${query}'`)
-    return
-  }
-
-  const embed = new EmbedBuilder().setTitle(`'${query}' Mods on Modrinth`.slice(0, 256)).setColor(Colors.Green)
-  for (const mod of mods) {
-    embed.addFields({
-      name: `${mod.title ?? 'No Title'} by ${mod.author ?? 'Unknown Author'}`.slice(0, 256),
-      value: `${mod.description ?? 'No description'} [Get here!](https://modrinth.com/mod/${mod.slug})`.slice(0, 1024),
-    })
-  }
-
-  const menu = new StringSelectMenuBuilder()
-    .setCustomId('modrinth_select')
-    .setPlaceholder('Choose a mod')
-    .addOptions(
-      mods.map((mod) => ({
-        label: String(mod.title ?? mod.slug).slice(0, 100),
-        description: String(mod.description ?? '').slice(0, 90) + '...',
-        emoji: modEmoji(mod.display_categories ?? []),
-        value: mod.project_id,
-      })),
-    )
-
-  await ctx.editReply({
-    content: 'Found Mods',
-    embeds: [embed],
-    components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu)],
-  })
-
-  const message = await ctx.fetchReply()
-  const collector = message.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 180_000 })
-  collector.on('collect', async (i) => {
-    const project = await fetchProject(i.values[0])
-    if (!project) {
-      await i.reply({ content: 'Could not fetch that mod.', ephemeral: true })
+    if (ctx.options.getBoolean('direct')) {
+      await ctx.reply(hidden('Fetching mod...'))
+      const project = await fetchProject(query)
+      if (project) await ctx.followUp({ content: 'Modrinth', embeds: [modEmbed(project)] })
+      else await ctx.followUp(hidden(`Mod with slug \`${query}\` not found`))
       return
     }
-    await i.reply({ content: project.title, embeds: [modEmbed(project)] })
-  })
-  collector.on('end', () => {
-    ctx.editReply({ components: [] }).catch(() => null)
-  })
-}
+
+    await ctx.reply('Fetching modrinth mods....')
+    const res = await fetch(`https://api.modrinth.com/v2/search?query=${encodeURIComponent(query)}&limit=8`, { headers: HEADERS })
+    if (!res.ok) {
+      await ctx.editReply('Failed to get mod data')
+      return
+    }
+    const mods: any[] = ((await res.json()) as any).hits ?? []
+    if (!mods.length) {
+      await ctx.editReply(`No mods found for '${query}'`)
+      return
+    }
+
+    const embed = new EmbedBuilder().setTitle(`'${query}' Mods on Modrinth`.slice(0, 256)).setColor(Colors.Green)
+    for (const mod of mods) {
+      embed.addFields({
+        name: `${mod.title ?? 'No Title'} by ${mod.author ?? 'Unknown Author'}`.slice(0, 256),
+        value: `${mod.description ?? 'No description'} [Get here!](https://modrinth.com/mod/${mod.slug})`.slice(0, 1024),
+      })
+    }
+
+    const menu = new StringSelectMenuBuilder()
+      .setCustomId('modrinth_select')
+      .setPlaceholder('Choose a mod')
+      .addOptions(
+        mods.map((mod) => ({
+          label: String(mod.title ?? mod.slug).slice(0, 100),
+          description: String(mod.description ?? '').slice(0, 90) + '...',
+          emoji: modEmoji(mod.display_categories ?? []),
+          value: mod.project_id,
+        })),
+      )
+
+    await ctx.editReply({
+      content: 'Found Mods',
+      embeds: [embed],
+      components: [row(menu)],
+    })
+
+    const message = await ctx.fetchReply()
+    const collector = message.createMessageComponentCollector({ componentType: ComponentType.StringSelect, time: 180_000 })
+    collector.on('collect', async (i) => {
+      const project = await fetchProject(i.values[0])
+      if (!project) {
+        await i.reply(hidden('Could not fetch that mod.'))
+        return
+      }
+      await i.reply({ content: project.title, embeds: [modEmbed(project)] })
+    })
+    collector.on('end', () => {
+      ctx.editReply({ components: [] }).catch(() => null)
+    })
+  },
+})

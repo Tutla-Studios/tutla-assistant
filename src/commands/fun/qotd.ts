@@ -1,15 +1,11 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
 import { state } from '@/bot/state'
+import { replyWith } from '@/bot/helpers/replies'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Fun
-export const help = 'Shows the question of the day.'
+export default defineCommand({
+  category: 'Fun',
+  help: 'Shows the question of the day.',
+  data: slash('qotd', 'Get the question of the day'),
 
-export const data = new SlashCommandBuilder()
-  .setName('qotd')
-  .setDescription('Get the question of the day')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  await ctx.reply(state.qotd || 'No question of the day has been set yet.')
-}
+  execute: replyWith(() => state.qotd || 'No question of the day has been set yet.'),
+})

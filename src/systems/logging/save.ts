@@ -3,9 +3,10 @@ import type { Guild } from 'discord.js'
 import { prisma } from '@/lib/database/prisma'
 import { SettingError } from '@/systems/settings/builder'
 import { getConfig } from '@/systems/shared/config'
-import { json, object, postable, saved, strings } from '@/systems/shared/input'
+import { json, object, postable, strings } from '@/systems/shared/input'
 import { findLogEvent, LOG_EVENTS } from './events'
 import { type LoggingConfig, NO_LOGGING } from './types'
+import { saveSingle } from '@/systems/shared/save'
 
 export async function saveLogging(guild: Guild, raw: unknown): Promise<LoggingConfig> {
   const input = object(raw)
@@ -28,7 +29,7 @@ export async function saveLogging(guild: Guild, raw: unknown): Promise<LoggingCo
     }
   }
   const data = { ...next, events: json(next.events), ignoredChannels: json(next.ignoredChannels) }
-  await saved(guild, prisma.serverLogging.upsert({ where: { guildId: guild.id }, update: data, create: { guildId: guild.id, ...data } }))
+  await saveSingle(guild, prisma.serverLogging, data)
   return next
 }
 

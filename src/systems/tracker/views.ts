@@ -1,12 +1,13 @@
 /** What the tracker looks like in Discord. Every view can be rebuilt from its buttons, so they work after a restart. */
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown, StringSelectMenuBuilder, time, TimestampStyles, type APISelectMenuOption, type EmbedBuilder, type MessageActionRowComponentBuilder } from 'discord.js'
+import { ActionRowBuilder, escapeMarkdown, StringSelectMenuBuilder, time, TimestampStyles, type APISelectMenuOption, type EmbedBuilder, type MessageActionRowComponentBuilder } from 'discord.js'
 import { field, infoEmbed, num, when } from '@/bot/helpers/embeds'
 import { CommandError } from '@/bot/helpers/errors'
 import { clip } from '@/bot/helpers/text'
+import { NO_PINGS, button, linkButton, row } from '@/bot/helpers/replies'
 import { trackerUrl } from '@/lib/site/urls'
 import {
-  allProjects, FILTERS, getComments, getCommits, getFeature, getFeatures, getIssues, getProject, getReleases, getReport, getVersions, searchReports,
-  type Filters, type Importance, type Person, type Project, type ProjectSummary, type Report, type ReportStatus, type ReportType,
+    allProjects, FILTERS, getComments, getCommits, getFeature, getFeatures, getIssues, getProject, getReleases, getReport, getVersions, searchReports,
+    type Filters, type Importance, type Person, type Project, type ProjectSummary, type Report, type ReportStatus, type ReportType,
 } from './api'
 
 export const TYPES: Record<ReportType, { label: string; icon: string }> = {
@@ -36,8 +37,7 @@ export interface View {
   allowedMentions: { parse: [] }
 }
 
-const view = (embed: EmbedBuilder, components: (Row | null)[] = []): View => ({ embeds: [embed], components: components.filter((c) => c !== null), allowedMentions: { parse: [] } })
-const row = (...items: MessageActionRowComponentBuilder[]): Row => new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(...items)
+const view = (embed: EmbedBuilder, components: (Row | null)[] = []): View => ({ embeds: [embed], components: components.filter((c) => c !== null), allowedMentions: NO_PINGS })
 
 export const reportUrl = (id: string) => `${trackerUrl()}/reports/${id}`
 export const projectUrl = (slug: string) => `${trackerUrl()}/projects/${slug}`
@@ -48,11 +48,11 @@ const person = (p: Person) => p.username ?? p.name
 const author = (r: Report) => (r.author ? person(r.author) : r.authorName)
 /** Discord doesn't show icon files. */
 const picture = (url: string | null | undefined) => (url && /^https:/.test(url) && !/\.(ico|svg)(\?|$)/i.test(url) ? url : null)
-const openButton = (url: string, label = 'Open on the website') => new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Link).setURL(url)
+const openButton = (url: string, label = 'Open on the website') => linkButton(label, url)
 
 /** `to` makes the custom ID of a page. Pages start at 1. */
 function pager(page: number, more: boolean, to: (page: number) => string, url: string): Row {
-  const go = (label: string, target: number, on: boolean) => new ButtonBuilder().setCustomId(`tracker:${to(target)}`).setLabel(label).setStyle(ButtonStyle.Secondary).setDisabled(!on)
+  const go = (label: string, target: number, on: boolean) => button(`tracker:${to(target)}`, label).setDisabled(!on)
   return row(...(page > 1 || more ? [go('Previous', page - 1, page > 1), go('Next', page + 1, more)] : []), openButton(url))
 }
 
@@ -136,8 +136,8 @@ export async function reportView(id: string): Promise<View> {
   const count = comments?.length ?? 0
   return view(reportEmbed(report), [
     row(
-      new ButtonBuilder().setCustomId(`tracker:comments:${id}`).setLabel(count ? `Comments (${count})` : 'No comments').setStyle(ButtonStyle.Secondary).setDisabled(!count),
-      ...(report.project ? [new ButtonBuilder().setCustomId(`tracker:project:${report.project.slug}`).setLabel('Project').setStyle(ButtonStyle.Secondary)] : []),
+      button(`tracker:comments:${id}`, count ? `Comments (${count})` : 'No comments').setDisabled(!count),
+      ...(report.project ? [button(`tracker:project:${report.project.slug}`, 'Project')] : []),
       openButton(reportUrl(id)),
     ),
   ])

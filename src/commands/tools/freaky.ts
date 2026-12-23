@@ -1,16 +1,5 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
-
-export const scope = CommandScope.All
-export const category = CommandCategory.Tools
-export const help = 'Rewrites your text in 𝓯𝓻𝓮𝓪𝓴𝔂 script letters.'
-
-export const data = new SlashCommandBuilder()
-  .setName('freaky')
-  .setDescription('Freaky text')
-  .addStringOption((opt) =>
-    opt.setName('text').setDescription('Text to convert').setRequired(true),
-  )
+import { defineCommand, slash, required } from '@/bot/command'
+import { NO_PINGS } from '@/bot/helpers/replies'
 
 const FREAKY: Record<string, string> = {
   a: '𝓪', b: '𝓫', c: '𝓬', d: '𝓭', e: '𝓮', f: '𝓯', g: '𝓰', h: '𝓱',
@@ -22,8 +11,15 @@ const FREAKY: Record<string, string> = {
   W: '𝓦', X: '𝓧', Y: '𝓨', Z: '𝓩',
 }
 
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const text = ctx.options.getString('text', true)
-  const converted = text.split('').map((c) => FREAKY[c] ?? c).join('')
-  await ctx.reply({ content: `${converted}\n-# Text: ${text}`, allowedMentions: { parse: [] } })
-}
+export default defineCommand({
+  category: 'Tools',
+  help: 'Rewrites your text in 𝓯𝓻𝓮𝓪𝓴𝔂 script letters.',
+  data: slash('freaky', 'Freaky text')
+    .addStringOption(required('text', 'Text to convert')),
+
+  async execute(ctx) {
+    const text = ctx.options.getString('text', true)
+    const converted = text.split('').map((c) => FREAKY[c] ?? c).join('')
+    await ctx.reply({ content: `${converted}\n-# Text: ${text}`, allowedMentions: NO_PINGS })
+  },
+})

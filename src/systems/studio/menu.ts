@@ -1,25 +1,23 @@
 /** The menu under an edited image: pick a section, then press an operation. */
 import {
-  ActionRowBuilder,
-  AttachmentBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  FileUploadBuilder,
-  LabelBuilder,
-  ModalBuilder,
-  StringSelectMenuBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-  type Attachment,
-  type ButtonInteraction,
-  type Message,
-  type ModalMessageModalSubmitInteraction,
-  type ModalSubmitInteraction,
-  type StringSelectMenuInteraction,
+    ButtonStyle,
+    FileUploadBuilder,
+    LabelBuilder,
+    ModalBuilder,
+    StringSelectMenuBuilder,
+    TextInputBuilder,
+    TextInputStyle,
+    type Attachment,
+    type ButtonInteraction,
+    type Message,
+    type ModalMessageModalSubmitInteraction,
+    type ModalSubmitInteraction,
+    type StringSelectMenuInteraction
 } from 'discord.js'
 import { CommandError } from '@/bot/helpers/errors'
 import { commandCheck, premiumCheck } from '@/bot/helpers/checks'
 import { FONTS, readImage } from '@/bot/helpers/images'
+import { file, button, row, rows } from '@/bot/helpers/replies'
 import { findOp, OPS, prepare, SECTIONS, shrink, type Op, type Section } from './ops'
 import { Args, parseParam, POSITIONS, type Param } from './params'
 
@@ -53,27 +51,24 @@ function remember(messageId: string, image: Buffer) {
 const PREMIUM = '🔮'
 
 export function menuRows(section: Section, messageId?: string) {
-  const rows: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] = [
-    new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+  const buttons = OPS.filter((o) => o.section === section).map((o) => {
+    const b = button(`studio:do:${o.section}:${o.name}`, o.label, ButtonStyle.Primary)
+    return o.premium ? b.setEmoji(PREMIUM) : b
+  })
+  const undoable = !!messageId && !!history.get(messageId)?.length
+  return [
+    row(
       new StringSelectMenuBuilder().setCustomId('studio:section').addOptions(
         Object.entries(SECTIONS).map(([value, s]) => ({ value, label: s.label, description: s.description, default: value === section })),
       ),
     ),
-  ]
-  const buttons = OPS.filter((o) => o.section === section).map((o) => {
-    const button = new ButtonBuilder().setCustomId(`studio:do:${o.section}:${o.name}`).setLabel(o.label).setStyle(ButtonStyle.Primary)
-    return o.premium ? button.setEmoji(PREMIUM) : button
-  })
-  for (let i = 0; i < buttons.length; i += 5) rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(buttons.slice(i, i + 5)))
-  const undoable = !!messageId && !!history.get(messageId)?.length
-  rows.push(
-    new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId('studio:undo').setLabel('Undo').setStyle(ButtonStyle.Secondary).setDisabled(!undoable),
-      new ButtonBuilder().setCustomId('studio:reset').setLabel('Start over').setStyle(ButtonStyle.Secondary).setDisabled(!undoable),
-      new ButtonBuilder().setCustomId('studio:done').setLabel('Done').setStyle(ButtonStyle.Success),
+    ...rows(buttons),
+    row(
+      button('studio:undo', 'Undo').setDisabled(!undoable),
+      button('studio:reset', 'Start over').setDisabled(!undoable),
+      button('studio:done', 'Done', ButtonStyle.Success),
     ),
-  )
-  return rows
+  ]
 }
 
 /** The section the menu of a message is showing. */
@@ -94,7 +89,7 @@ const EXT: [string, number[]][] = [['png', [0x89, 0x50]], ['jpg', [0xff, 0xd8]],
 
 export function imageFile(image: Buffer, ext?: string) {
   const known = ext ?? EXT.find(([, magic]) => magic.every((b, i) => image[i] === b))?.[0] ?? 'png'
-  return new AttachmentBuilder(image, { name: `image.${known}` })
+  return file(image, `image.${known}`)
 }
 
 function modalFor(op: Op): ModalBuilder {

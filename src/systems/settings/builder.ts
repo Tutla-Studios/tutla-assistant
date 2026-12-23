@@ -1,13 +1,17 @@
 import {
-  PermissionFlagsBits,
-  type ChannelType,
-  type ChatInputCommandInteraction,
-  type Guild,
-  type SlashCommandSubcommandBuilder,
+    PermissionFlagsBits,
+    type ChannelType,
+    type ChatInputCommandInteraction,
+    type Guild,
+    type SlashCommandSubcommandBuilder,
 } from 'discord.js'
+import { CommandError } from '@/bot/helpers/errors'
 
 /** A value the user can fix; the message is shown to them. */
-export class SettingError extends Error {}
+export class SettingError extends CommandError {}
+
+/** For when Discord says there is something wrong with a message. */
+export const refused = (err: unknown, what = 'message') => new SettingError(`Discord didn't accept the ${what}: ${(err as Error).message.slice(0, 200)}`)
 
 export type SettingValue = string | boolean
 

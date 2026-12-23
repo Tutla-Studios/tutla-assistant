@@ -1,12 +1,15 @@
 /** Giveaways: members press a button to enter, and winners are drawn when the time is up. */
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, time, TimestampStyles, type ButtonInteraction, type Client, type Guild, type MessageActionRowComponentBuilder } from 'discord.js'
+import { ButtonBuilder, ButtonStyle, time, TimestampStyles, type ButtonInteraction, type Client, type Guild } from 'discord.js'
 import type { Giveaway } from '@/generated/prisma/client'
 import { SettingError } from '@/systems/settings/builder'
 import { infoEmbed, num } from '@/bot/helpers/embeds'
 import { CommandError } from '@/bot/helpers/errors'
+import { NO_PINGS, hidden, row } from '@/bot/helpers/replies'
 import type { GiveawayEntryView } from './types'
 import { prisma } from '@/lib/database/prisma'
 import { json, knownRoles, line, object, postable, whole } from '@/systems/shared/input'
+import { defineSystem, HOUR, SECOND } from '@/systems/shared/system'
+import { refused } from '@/systems/settings/builder'
 
 export const MAX_RUNNING = 25
 export const MAX_WINNERS = 20
@@ -43,8 +46,8 @@ function giveawayMessage(g: Giveaway, entries: number) {
   return {
     content: ended ? '🎉 **Giveaway ended** 🎉' : '🎉 **Giveaway** 🎉',
     embeds: [embed],
-    components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(button)],
-    allowedMentions: { parse: [] },
+    components: [row(button)],
+    allowedMentions: NO_PINGS,
   }
 }
 
@@ -86,7 +89,7 @@ export async function startGiveaway(guild: Guild, raw: unknown, host: Host): Pro
     return await prisma.giveaway.update({ where: { id: g.id }, data: { messageId: message.id } })
   } catch (err) {
     await prisma.giveaway.delete({ where: { id: g.id } })
-    throw new SettingError(`Discord didn't accept the giveaway: ${(err as Error).message.slice(0, 200)}`)
+    throw refused(err, 'giveaway')
   }
 }
 
@@ -166,7 +169,7 @@ export async function listGiveaways(guild: Guild): Promise<GiveawayEntryView[]> 
   }))
 }
 
-export async function runGiveaways(client: Client): Promise<void> {
+async function runGiveaways(client: Client): Promise<void> {
   for (const g of await prisma.giveaway.findMany({ where: { endedAt: null, endsAt: { lte: new Date() } }, take: 50 })) {
     const guild = client.guilds.cache.get(g.guildId)
     // The server may only be unavailable for a moment, so the giveaway waits for it.
@@ -179,7 +182,7 @@ export async function runGiveaways(client: Client): Promise<void> {
 /** Counts on the buttons are redrawn a little later, so many entries at once are one edit. */
 const redraws = new Map<number, NodeJS.Timeout>()
 
-export async function onGiveawayButton(i: ButtonInteraction): Promise<void> {
+async function onGiveawayButton(i: ButtonInteraction): Promise<void> {
   if (!i.inCachedGuild()) return
   const id = Number(i.customId.split(':')[2])
   const g = await prisma.giveaway.findFirst({ where: { id, guildId: i.guildId } })
@@ -190,9 +193,20 @@ export async function onGiveawayButton(i: ButtonInteraction): Promise<void> {
     if (!allowed(g, [...i.member.roles.cache.keys()])) throw new CommandError(`You need ${roles(g).length > 1 ? 'one of these roles' : 'this role'} to enter: ${roles(g).map((r) => `<@&${r}>`).join(', ')}`)
     await prisma.giveawayEntry.upsert({ where: { giveawayId_userId: key }, update: {}, create: key })
   }
-  await i.reply({ content: left ? 'You left this giveaway.' : "You're in! Press the button again to leave.", ephemeral: true })
+  await i.reply(hidden(left ? 'You left this giveaway.' : "You're in! Press the button again to leave."))
   if (!redraws.has(id)) redraws.set(id, setTimeout(() => {
     redraws.delete(id)
     void redraw(i.client, id).catch((err) => console.error('Updating a giveaway failed:', err))
   }, 3000))
 }
+
+/** Giveaways can be rerolled until a month after they ended. */
+const cleanGiveaways = () => prisma.giveaway.deleteMany({ where: { endedAt: { lt: new Date(Date.now() - 30 * 24 * HOUR) } } })
+
+export const giveaways = defineSystem({
+  timers: [
+    { name: 'Ending giveaways', every: 10 * SECOND, run: runGiveaways },
+    { name: 'Cleaning up giveaways', every: HOUR, run: cleanGiveaways },
+  ],
+  components: { giveaway: async (i) => void (i.isButton() && (await onGiveawayButton(i))) },
+})

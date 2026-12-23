@@ -1,19 +1,4 @@
-import {
-  SlashCommandBuilder,
-  type ChatInputCommandInteraction,
-} from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
-
-export const scope = CommandScope.All
-export const category = CommandCategory.Tools
-export const help = 'Ask a question and get a questionable answer.'
-
-export const data = new SlashCommandBuilder()
-  .setName('8ball')
-  .setDescription('Ultimate Decision Maker')
-  .addStringOption((opt) =>
-    opt.setName('question').setDescription('Your question').setRequired(true),
-  )
+import { defineCommand, slash, required } from '@/bot/command'
 
 const RESPONSES = [
   'No 100%',
@@ -54,10 +39,17 @@ const RESPONSES = [
   '[notsupport](https://media.discordapp.net/stickers/1192829101547991220.png?size=160&name=notsupport)',
 ]
 
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const question = ctx.options.getString('question', true)
-  const response = question.endsWith('?')
-    ? 'No 100%'
-    : RESPONSES[Math.floor(Math.random() * RESPONSES.length)]
-  await ctx.reply(`${response}\n-# Question: ${question}`)
-}
+export default defineCommand({
+  category: 'Tools',
+  help: 'Ask a question and get a questionable answer.',
+  data: slash('8ball', 'Ultimate Decision Maker')
+    .addStringOption(required('question', 'Your question')),
+
+  async execute(ctx) {
+    const question = ctx.options.getString('question', true)
+    const response = question.endsWith('?')
+      ? 'No 100%'
+      : RESPONSES[Math.floor(Math.random() * RESPONSES.length)]
+    await ctx.reply(`${response}\n-# Question: ${question}`)
+  },
+})

@@ -2,7 +2,7 @@
  * Keeps starboards up to date. Everything is in the database, so a restart loses nothing, and reactions
  * on messages from before the restart count too (they arrive as partials).
  */
-import { PermissionFlagsBits, type Client, type Guild, type GuildTextBasedChannel } from 'discord.js'
+import { PermissionFlagsBits, type Client, type Message, type PartialMessage, type Guild, type GuildTextBasedChannel } from 'discord.js'
 import { prisma } from '@/lib/database/prisma'
 import type { MessageSpec } from '@/lib/messages/message-spec'
 import { render, type Values } from '@/lib/messages/template'
@@ -10,6 +10,7 @@ import { clip } from '@/bot/helpers/text'
 import { dropConfig, emojiKey, getConfig } from '@/systems/shared/config'
 import type { StarboardConfig } from './types'
 import { buildMessage, channelValues, messageValues, serverValues, userValues } from '@/systems/shared/messages'
+import { defineSystem } from '@/systems/shared/system'
 
 const UNKNOWN_MESSAGE = 10008
 /** Reactions come in bursts. Wait this long and count once. */
@@ -108,7 +109,7 @@ async function recount(guild: Guild, board: StarboardConfig, channelId: string, 
 }
 
 /** Messages were deleted: take them off the boards. */
-export async function forget(guild: Guild, messageIds: string[]): Promise<void> {
+async function forget(guild: Guild, messageIds: string[]): Promise<void> {
   const { starboards } = await getConfig(guild.id)
   if (!starboards.length) return
   const rows = await prisma.starredMessage.findMany({ where: { messageId: { in: messageIds }, starboardId: { in: starboards.map((s) => s.id) } } })
@@ -184,7 +185,7 @@ async function drawBoard(guild: Guild, board: StarboardConfig): Promise<void> {
 }
 
 /** Count what is on the boards again: reactions may have changed while the bot was off. */
-export async function refreshStarboards(client: Client): Promise<void> {
+async function refreshStarboards(client: Client): Promise<void> {
   const boards = await prisma.starboard.findMany({ where: { enabled: true, mode: 'board' }, select: { id: true, guildId: true, size: true } })
   for (const { id, guildId, size } of boards) {
     const guild = client.guilds.cache.get(guildId)
@@ -198,3 +199,13 @@ export async function refreshStarboards(client: Client): Promise<void> {
     }
   }
 }
+
+const reactionsChanged = (message: Message | PartialMessage, key?: string) =>
+  message.guild ? onReactionChange(message.guild, message.channelId, message.id, key) : undefined
+
+export const starboards = defineSystem({
+  onReady: refreshStarboards,
+  onReaction: (message, key) => reactionsChanged(message, key),
+  onReactionsCleared: reactionsChanged,
+  onMessagesDeleted: forget,
+})

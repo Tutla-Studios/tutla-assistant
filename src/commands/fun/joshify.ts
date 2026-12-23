@@ -1,17 +1,12 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash, required } from '@/bot/command'
 import { clip } from '@/bot/helpers/text'
 import { joshify } from './text'
+import { replyWith } from '@/bot/helpers/replies'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Fun
-export const help = 'Ruins the grammar of whatever you type.'
+export default defineCommand({
+  category: 'Fun',
+  help: 'Ruins the grammar of whatever you type.',
+  data: slash('joshify', 'Ruin grammar').addStringOption(required('input', 'Text to ruin')),
 
-export const data = new SlashCommandBuilder()
-  .setName('joshify')
-  .setDescription('Ruin grammar')
-  .addStringOption((o) => o.setName('input').setDescription('Text to ruin').setRequired(true))
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  await ctx.reply(clip(joshify(ctx.options.getString('input', true))))
-}
+  execute: replyWith((ctx) => clip(joshify(ctx.options.getString('input', true)))),
+})

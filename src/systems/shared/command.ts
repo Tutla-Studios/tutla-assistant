@@ -1,24 +1,28 @@
 /** Shared by the commands that set up a server's features. */
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type AutocompleteInteraction, type ChatInputCommandInteraction } from 'discord.js'
-import { SettingError } from '@/systems/settings/builder'
+import { type AutocompleteInteraction, type ChatInputCommandInteraction } from 'discord.js'
 import { CommandError } from '@/bot/helpers/errors'
+import { linkButton, row } from '@/bot/helpers/replies'
 import { siteUrl } from '@/lib/site/urls'
 
 export type ServerCommand = ChatInputCommandInteraction<'cached'>
 
-/** Run a subcommand with a private answer, and show the user what they can fix. */
-export async function inServer(ctx: ChatInputCommandInteraction, run: (ctx: ServerCommand, sub: string) => Promise<unknown>): Promise<void> {
+export function assertInServer(ctx: ChatInputCommandInteraction): asserts ctx is ServerCommand {
   if (!ctx.inCachedGuild()) throw new CommandError('This command only works in servers I have been added to.')
-  await ctx.deferReply({ ephemeral: true })
-  try {
-    await run(ctx, ctx.options.getSubcommand())
-  } catch (err) {
-    throw err instanceof SettingError ? new CommandError(err.message) : err
-  }
 }
 
-export const dashboardRow = (guildId: string, tab: string) =>
-  new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Open in dashboard').setStyle(ButtonStyle.Link).setURL(`${siteUrl()}/dashboard/${guildId}?tab=${tab}`))
+/** Run a subcommand with a private answer. */
+export async function inServer(ctx: ChatInputCommandInteraction, run: (ctx: ServerCommand, sub: string) => Promise<unknown>): Promise<void> {
+  assertInServer(ctx)
+  await ctx.deferReply({ ephemeral: true })
+  await run(ctx, ctx.options.getSubcommand())
+}
+
+export const dashboardRow = (guildId: string, tab?: string) =>
+  row(linkButton('Open in dashboard', `${siteUrl()}/dashboard/${guildId}${tab ? `?tab=${tab}` : ''}`))
+
+/** Only what was filled in. */
+export const given = <T extends object>(options: T) =>
+  Object.fromEntries(Object.entries(options).filter(([, v]) => v !== null && v !== undefined))
 
 /** Suggest from a list of things that have a name. */
 export async function suggest(ctx: AutocompleteInteraction, items: { name: string; value: string }[]): Promise<void> {

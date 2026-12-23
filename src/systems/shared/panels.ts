@@ -4,10 +4,11 @@ import { SettingError } from '@/systems/settings/builder'
 import type { MessageSpec } from '@/lib/messages/message-spec'
 import { postable } from './input'
 import { buildMessage, channelValues, serverValues } from './messages'
+import { refused } from '@/systems/settings/builder'
 
 const UNKNOWN_MESSAGE = 10008
 
-interface Posted {
+export interface Posted {
   channelId: string | null
   messageId: string | null
 }
@@ -29,7 +30,7 @@ export async function putPanel(guild: Guild, before: Posted | undefined, channel
     return sent
   } catch (err) {
     if (err instanceof SettingError) throw err
-    throw new SettingError(`Discord didn't accept the message: ${(err as Error).message.slice(0, 200)}`)
+    throw refused(err)
   }
 }
 

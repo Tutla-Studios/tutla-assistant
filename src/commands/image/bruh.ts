@@ -1,19 +1,8 @@
-import { SlashCommandBuilder, AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js'
 import sharp from 'sharp'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash, named, required } from '@/bot/command'
 import { CommandError } from '@/bot/helpers/errors'
 import { fetchBuffer } from '@/bot/helpers/http'
-
-export const scope = CommandScope.Global
-export const category = CommandCategory.Image
-export const help = 'Converts an image to the .bruh format, or a .bruh file back to an image.'
-export const premium = true
-
-export const data = new SlashCommandBuilder()
-  .setName('bruh')
-  .setDescription('Bruh/Debruh a File')
-  .addAttachmentOption((o) => o.setName('file').setDescription('Image (to bruh) or .bruh file (to debruh)').setRequired(true))
-  .addBooleanOption((o) => o.setName('bruh').setDescription('true = image → .bruh, false = .bruh → image (default true)'))
+import { file } from '@/bot/helpers/replies'
 
 const CREDIT = 'Made by <@914245831748632636> | [Github](<https://github.com/Tycho10101/bruh-python/>)'
 
@@ -46,25 +35,35 @@ async function fromBruh(input: Buffer): Promise<Buffer> {
   return sharp(raw, { raw: { width, height, channels: 3 } }).png().toBuffer()
 }
 
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const file = ctx.options.getAttachment('file', true)
-  const bruh = ctx.options.getBoolean('bruh') ?? true
+export default defineCommand({
+  category: 'Image',
+  scope: 'Global',
+  help: 'Converts an image to the .bruh format, or a .bruh file back to an image.',
+  premium: true,
+  data: slash('bruh', 'Bruh/Debruh a File')
+    .addAttachmentOption(required('file', 'Image (to bruh) or .bruh file (to debruh)'))
+    .addBooleanOption(named('bruh', 'true = image → .bruh, false = .bruh → image (default true)')),
 
-  if (bruh) {
-    if (file.size > 80_000) {
-      await ctx.reply('File is too big!')
-      return
+  async execute(ctx) {
+    const upload = ctx.options.getAttachment('file', true)
+    const bruh = ctx.options.getBoolean('bruh') ?? true
+
+    if (bruh) {
+      if (upload.size > 80_000) {
+        await ctx.reply('File is too big!')
+        return
+      }
+      await ctx.deferReply()
+      const out = await toBruh(await fetchBuffer(upload.url))
+      await ctx.followUp({ content: CREDIT, files: [file(out, 'image.bruh')] })
+    } else {
+      if (upload.size > 10 * 1024 * 1024) {
+        await ctx.reply('File is too big!')
+        return
+      }
+      await ctx.deferReply()
+      const out = await fromBruh(await fetchBuffer(upload.url))
+      await ctx.followUp({ content: CREDIT, files: [file(out, 'image.png')] })
     }
-    await ctx.deferReply()
-    const out = await toBruh(await fetchBuffer(file.url))
-    await ctx.followUp({ content: CREDIT, files: [new AttachmentBuilder(out, { name: 'image.bruh' })] })
-  } else {
-    if (file.size > 10 * 1024 * 1024) {
-      await ctx.reply('File is too big!')
-      return
-    }
-    await ctx.deferReply()
-    const out = await fromBruh(await fetchBuffer(file.url))
-    await ctx.followUp({ content: CREDIT, files: [new AttachmentBuilder(out, { name: 'image.png' })] })
-  }
-}
+  },
+})

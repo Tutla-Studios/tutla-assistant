@@ -1,29 +1,14 @@
 import {
-  SlashCommandBuilder,
-  AttachmentBuilder,
-  ChannelType,
-  MessageFlags,
-  type ChatInputCommandInteraction,
-  type User,
+    ChannelType,
+    MessageFlags,
+    type ChatInputCommandInteraction,
+    type User
 } from 'discord.js'
 import sharp from 'sharp'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash, named } from '@/bot/command'
 import { CommandError } from '@/bot/helpers/errors'
 import { fetchBuffer, rapidApi } from '@/bot/helpers/http'
-
-export const scope = CommandScope.All
-export const category = CommandCategory.Tools
-export const help =
-  'Makes the bot say something, optionally styled as another user or read out as audio. Text is filtered.'
-export const premium = true
-
-export const data = new SlashCommandBuilder()
-  .setName('say')
-  .setDescription('Say something')
-  .addStringOption((o) => o.setName('phrase').setDescription('What to say').setRequired(true).setMaxLength(1500))
-  .addBooleanOption((o) => o.setName('hear').setDescription('Get an audio pronunciation instead'))
-  .addUserOption((o) => o.setName('user').setDescription('Say it as this user'))
-  .addBooleanOption((o) => o.setName('old').setDescription('With user: send via webhook instead of an image'))
+import { NO_PINGS, file, hidden } from '@/bot/helpers/replies'
 
 const FLAGGED = ['ban', 'kick', 'timeout', 'fuck', 'nigga', 'nigger', 'niger', 'niga']
 const COMMAND_PREFIXES = ['.', '!', '?', ',', '/', '*', '^', '$', '#', '@']
@@ -48,11 +33,11 @@ async function sanitize(phrase: string): Promise<string> {
 }
 
 async function pronounce(ctx: ChatInputCommandInteraction, word: string) {
-  await ctx.followUp({ content: 'Getting pronunciation', ephemeral: true })
+  await ctx.followUp(hidden('Getting pronunciation'))
   // Google reads out at most 200 characters at a time.
   const params = new URLSearchParams({ ie: 'UTF-8', client: 'tw-ob', tl: 'en', q: word.slice(0, 200) })
   const audio = await fetchBuffer(`https://translate.google.com/translate_tts?${params}`)
-  await ctx.followUp({ files: [new AttachmentBuilder(audio, { name: 'pronunciation.mp3' })] })
+  await ctx.followUp({ files: [file(audio, 'pronunciation.mp3')] })
 }
 
 async function sayAsWebhook(ctx: ChatInputCommandInteraction, user: User, text: string) {
@@ -69,7 +54,7 @@ async function sayAsWebhook(ctx: ChatInputCommandInteraction, user: User, text: 
       username: user.displayName,
       avatarURL: user.displayAvatarURL(),
       flags: MessageFlags.SuppressNotifications,
-      allowedMentions: { parse: [] },
+      allowedMentions: NO_PINGS,
     })
   } finally {
     await webhook.delete().catch(() => null)
@@ -92,28 +77,39 @@ async function sayAsImage(ctx: ChatInputCommandInteraction, user: User, text: st
     .extract({ left: 0, top: 0, width: width!, height: Math.max(1, Math.round(height! * 0.15)) })
     .png()
     .toBuffer()
-  await ctx.followUp({ files: [new AttachmentBuilder(out, { name: 'message.png' })] })
+  await ctx.followUp({ files: [file(out, 'message.png')] })
 }
 
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const phrase = ctx.options.getString('phrase', true)
-  const user = ctx.options.getUser('user')
-  await ctx.deferReply({ ephemeral: !!user })
+export default defineCommand({
+  category: 'Tools',
+  help: 'Makes the bot say something, optionally styled as another user or read out as audio. Text is filtered.',
+  premium: true,
+  data: slash('say', 'Say something')
+    .addStringOption((o) => o.setName('phrase').setDescription('What to say').setRequired(true).setMaxLength(1500))
+    .addBooleanOption(named('hear', 'Get an audio pronunciation instead'))
+    .addUserOption(named('user', 'Say it as this user'))
+    .addBooleanOption(named('old', 'With user: send via webhook instead of an image')),
 
-  if (ctx.options.getBoolean('hear')) {
-    await pronounce(ctx, phrase)
-    return
-  }
+  async execute(ctx) {
+    const phrase = ctx.options.getString('phrase', true)
+    const user = ctx.options.getUser('user')
+    await ctx.deferReply({ ephemeral: !!user })
 
-  if (phrase.toLowerCase().includes('rizz')) await ctx.followUp(`${ctx.user} you got NO rizz`)
-  const text = await sanitize(phrase)
+    if (ctx.options.getBoolean('hear')) {
+      await pronounce(ctx, phrase)
+      return
+    }
 
-  if (!user) {
-    await ctx.followUp({ content: text, flags: MessageFlags.SuppressNotifications, allowedMentions: { parse: [] } })
-    return
-  }
+    if (phrase.toLowerCase().includes('rizz')) await ctx.followUp(`${ctx.user} you got NO rizz`)
+    const text = await sanitize(phrase)
 
-  await ctx.followUp({ content: 'Sending message...', ephemeral: true })
-  if (ctx.options.getBoolean('old')) await sayAsWebhook(ctx, user, text)
-  else await sayAsImage(ctx, user, text)
-}
+    if (!user) {
+      await ctx.followUp({ content: text, flags: MessageFlags.SuppressNotifications, allowedMentions: NO_PINGS })
+      return
+    }
+
+    await ctx.followUp(hidden('Sending message...'))
+    if (ctx.options.getBoolean('old')) await sayAsWebhook(ctx, user, text)
+    else await sayAsImage(ctx, user, text)
+  },
+})

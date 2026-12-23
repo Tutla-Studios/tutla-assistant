@@ -1,32 +1,26 @@
-import type { AnySelectMenuInteraction, ButtonInteraction, ChatInputCommandInteraction, Interaction, ModalSubmitInteraction, RepliableInteraction } from 'discord.js'
+import type { ChatInputCommandInteraction, Interaction, RepliableInteraction } from 'discord.js'
 import { commands, type Command } from '@/bot/commands'
-import { CommandCategory, commandMeta } from '@/bot/command-types'
+import { CommandCategory, commandMeta } from '@/bot/command'
 import { logModCommand } from '@/systems/logging/handlers'
-import { onFormComponent } from '@/systems/forms/forms'
-import { onGiveawayButton } from '@/systems/giveaways/giveaways'
-import { onRoleComponent } from '@/systems/roles/roles'
-import { onTicketComponent } from '@/systems/tickets/tickets'
-import { SettingError } from '@/systems/settings/builder'
 import { commandCheck } from '@/bot/helpers/checks'
 import { CommandError } from '@/bot/helpers/errors'
+import { hidden } from '@/bot/helpers/replies'
+import { Cooldowns } from '@/bot/helpers/timing'
+import { components } from '@/bot/systems'
 
-/** userId:command → timestamp (ms) when the cooldown ends. */
-const cooldowns = new Map<string, number>()
+/** By "<user id>:<command>" */
+const cooldowns = new Cooldowns()
 
 /** Returns true (and replies) if the user is still on cooldown for this command. */
 async function onCooldown(interaction: ChatInputCommandInteraction, command: Command): Promise<boolean> {
   if (!command.cooldown) return false
   const key = `${interaction.user.id}:${interaction.commandName}`
-  const now = Date.now()
-  const until = cooldowns.get(key) ?? 0
-  if (until > now) {
-    await interaction.reply({
-      content: `This command is on cooldown. Try again in ${((until - now) / 1000).toFixed(2)} seconds.`,
-      ephemeral: true,
-    })
+  const left = cooldowns.left(key)
+  if (left) {
+    await interaction.reply(hidden(`This command is on cooldown. Try again in ${(left / 1000).toFixed(2)} seconds.`))
     return true
   }
-  cooldowns.set(key, now + command.cooldown * 1000)
+  cooldowns.start(key, command.cooldown * 1000)
   return false
 }
 
@@ -37,14 +31,6 @@ function subcommandPath({ options }: ChatInputCommandInteraction): string | null
 
 /** Commands that got another name. The buttons on older messages still start with the old one. */
 const RENAMED: Record<string, string> = { photoshop: 'studio' }
-
-/** Messages set up on the dashboard. Their custom IDs start with one of these instead of a command's name. */
-const FEATURES: Record<string, (i: ButtonInteraction | AnySelectMenuInteraction | ModalSubmitInteraction) => Promise<unknown>> = {
-  form: onFormComponent,
-  ticket: onTicketComponent,
-  roles: async (i) => void (i.isModalSubmit() || (await onRoleComponent(i))),
-  giveaway: async (i) => void (i.isButton() && (await onGiveawayButton(i))),
-}
 
 export async function execute(interaction: Interaction) {
   if (interaction.isAutocomplete()) {
@@ -57,8 +43,8 @@ export async function execute(interaction: Interaction) {
   if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
     // "<command name>:…". Anything else belongs to a collector that is still waiting for it.
     const prefix = interaction.customId.split(':')[0]
-    if (Object.hasOwn(FEATURES, prefix) && interaction.customId.includes(':')) {
-      await runSafely(interaction, `${prefix} component`, async () => void (await FEATURES[prefix](interaction)))
+    if (Object.hasOwn(components, prefix) && interaction.customId.includes(':')) {
+      await runSafely(interaction, `${prefix} component`, async () => void (await components[prefix](interaction)))
       return
     }
     const command = interaction.customId.includes(':') ? commands.get(RENAMED[prefix] ?? prefix) : undefined
@@ -95,7 +81,7 @@ async function runSafely(
   try {
     await run()
   } catch (err) {
-    const userFacing = err instanceof CommandError || err instanceof SettingError
+    const userFacing = err instanceof CommandError
     if (!userFacing) console.error(`Error executing ${name}:`, err)
     const reply = { content: userFacing ? err.message : 'Oops! Something went wrong.', ephemeral: true }
     if (interaction.replied || interaction.deferred) {

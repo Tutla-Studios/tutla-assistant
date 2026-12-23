@@ -1,19 +1,16 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
 import { buildAddBotRow } from './help'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Bot
-export const help = 'Gives you the links to add the bot to your account or server.'
-export const skipChecks = true
+export default defineCommand({
+  category: 'Bot',
+  help: 'Gives you the links to add the bot to your account or server.',
+  skipChecks: true,
+  data: slash('add', 'Add the bot'),
 
-export const data = new SlashCommandBuilder()
-  .setName('add')
-  .setDescription('Add the bot')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  await ctx.reply({
-    content: 'Use me and get to use cool tools, fun commands, music playing, economy, and more!',
-    components: [buildAddBotRow()],
-  })
-}
+  async execute(ctx) {
+    await ctx.reply({
+      content: 'Use me and get to use cool tools, fun commands, music playing, economy, and more!',
+      components: [buildAddBotRow()],
+    })
+  },
+})

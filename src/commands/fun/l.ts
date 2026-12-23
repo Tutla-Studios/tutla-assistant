@@ -1,15 +1,11 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
+import { replyWith } from '@/bot/helpers/replies'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Fun
-export const help = 'Replies "lmao".'
-export const skipChecks = true
+export default defineCommand({
+  category: 'Fun',
+  help: 'Replies "lmao".',
+  skipChecks: true,
+  data: slash('l', 'LMAO'),
 
-export const data = new SlashCommandBuilder()
-  .setName('l')
-  .setDescription('LMAO')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  await ctx.reply('lmao')
-}
+  execute: replyWith(() => 'lmao'),
+})

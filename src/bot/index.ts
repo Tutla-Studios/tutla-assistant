@@ -5,8 +5,7 @@ import { installLogCapture } from './log-capture'
 import { execute as onReady } from '@/bot/events/ready'
 import { execute as onMessageCreate } from '@/bot/events/messageCreate'
 import { execute as onInteractionCreate } from '@/bot/events/interactionCreate'
-import { registerServerFeatures } from '@/bot/events/serverEvents'
-import { registerLogging } from '@/systems/logging/handlers'
+import { startSystems } from '@/bot/systems'
 
 /**
  * Privileged intents have to be switched on in the developer portal, and Discord refuses the whole
@@ -69,8 +68,7 @@ export async function initBot() {
   client.once(Events.ClientReady, (c) => onReady(c))
   client.on(Events.MessageCreate, onMessageCreate)
   client.on(Events.InteractionCreate, onInteractionCreate)
-  registerServerFeatures(client)
-  registerLogging(client)
+  startSystems(client)
   client.on(Events.Error, (err) => console.error('Discord client error:', err))
 
   await client.login(process.env.DISCORD_TOKEN)

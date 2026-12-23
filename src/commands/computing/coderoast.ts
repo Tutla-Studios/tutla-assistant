@@ -1,5 +1,4 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash, required } from '@/bot/command'
 import { clip } from '@/bot/helpers/text'
 
 const ROASTS: Record<string, string> = {
@@ -48,31 +47,29 @@ ardtyss@ [E]:touch()
 [E] = Idiot\`\`\``,
 }
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Computing
-export const help = 'Roasts someone with a fake code error or snippet.'
+export default defineCommand({
+  category: 'Computing',
+  help: 'Roasts someone with a fake code error or snippet.',
+  data: slash('coderoast', 'Roast in code')
+    .addStringOption((o) =>
+      o
+        .setName('template')
+        .setDescription('Select a template')
+        .setRequired(true)
+        .addChoices(
+          { name: 'Egg Plant Length', value: 'length' },
+          { name: "Object can't reduced/increase because it doesn't exist", value: 'nil' },
+          { name: 'Cannot get object', value: 'java' },
+          { name: 'stfu', value: 'stfu' },
+          { name: 'No Sigma & Aura', value: 'sigma' },
+          { name: 'Programmically expresses the fact that you are idiotic', value: 'idiot' },
+        ),
+    )
+    .addStringOption(required('roast', 'Who/what to roast')),
 
-export const data = new SlashCommandBuilder()
-  .setName('coderoast')
-  .setDescription('Roast in code')
-  .addStringOption((o) =>
-    o
-      .setName('template')
-      .setDescription('Select a template')
-      .setRequired(true)
-      .addChoices(
-        { name: 'Egg Plant Length', value: 'length' },
-        { name: "Object can't reduced/increase because it doesn't exist", value: 'nil' },
-        { name: 'Cannot get object', value: 'java' },
-        { name: 'stfu', value: 'stfu' },
-        { name: 'No Sigma & Aura', value: 'sigma' },
-        { name: 'Programmically expresses the fact that you are idiotic', value: 'idiot' },
-      ),
-  )
-  .addStringOption((o) => o.setName('roast').setDescription('Who/what to roast').setRequired(true))
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const template = ROASTS[ctx.options.getString('template', true)]
-  const roast = ctx.options.getString('roast', true)
-  await ctx.reply(clip(template.replaceAll('[E]', roast)))
-}
+  async execute(ctx) {
+    const template = ROASTS[ctx.options.getString('template', true)]
+    const roast = ctx.options.getString('roast', true)
+    await ctx.reply(clip(template.replaceAll('[E]', roast)))
+  },
+})

@@ -1,18 +1,16 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
 import { loadQotd } from '@/bot/daily'
+import { hidden } from '@/bot/helpers/replies'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Bot
-export const help = "Refreshes the bot's cached data, such as the question of the day."
-export const premium = true
+export default defineCommand({
+  category: 'Bot',
+  help: "Refreshes the bot's cached data, such as the question of the day.",
+  premium: true,
+  data: slash('reload', 'Reload the bot data'),
 
-export const data = new SlashCommandBuilder()
-  .setName('reload')
-  .setDescription('Reload the bot data')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  // Premium/ban status is read live from the DB now; this refreshes the cached question of the day.
-  await loadQotd()
-  await ctx.reply({ content: 'Reloaded bot data.', ephemeral: true })
-}
+  async execute(ctx) {
+    // Premium/ban status is read live from the DB now; this refreshes the cached question of the day.
+    await loadQotd()
+    await ctx.reply(hidden('Reloaded bot data.'))
+  },
+})

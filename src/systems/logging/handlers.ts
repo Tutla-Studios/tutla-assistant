@@ -1,29 +1,31 @@
 /** Listens to everything that happens in servers, and logs what they asked for. */
 import {
-  AttachmentBuilder,
-  AuditLogEvent,
-  ChannelType,
-  Events,
-  OverwriteType,
-  StickerFormatType,
-  type Attachment,
-  type ChatInputCommandInteraction,
-  type Client,
-  type ClientEvents,
-  type Guild,
-  type GuildBasedChannel,
-  type GuildMember,
-  type Invite,
-  type Message,
-  type PartialMessage,
-  type PermissionsBitField,
-  type Role,
-  type User,
+    AttachmentBuilder,
+    AuditLogEvent,
+    ChannelType,
+    Events,
+    OverwriteType,
+    StickerFormatType,
+    type Attachment,
+    type ChatInputCommandInteraction,
+    type Client,
+    type ClientEvents,
+    type Guild,
+    type GuildBasedChannel,
+    type GuildMember,
+    type Invite,
+    type Message,
+    type PartialMessage,
+    type PermissionsBitField,
+    type Role,
+    type User,
 } from 'discord.js'
-import { permissionLabel } from '@/bot/command-types'
+import { permissionLabel } from '@/bot/command'
 import { clip } from '@/bot/helpers/text'
 import { field, num, when } from '@/bot/helpers/embeds'
+import { file } from '@/bot/helpers/replies'
 import { AMBER, audit, BLUE, by, changes, doer, GREEN, post, RED, rememberAudit, target } from './log'
+import { defineSystem, listener } from '@/systems/shared/system'
 
 const quote = (text: string | null | undefined, max = 1000) => (text ? clip(text, max) : '*empty*')
 const typeName = (type: ChannelType) => (ChannelType[type] ?? 'Channel').replace(/^Guild|^Public|^Private/, '').replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -42,7 +44,7 @@ async function copies(images: Attachment[]): Promise<AttachmentBuilder[]> {
     if (!res?.ok) continue
     const data = Buffer.from(await res.arrayBuffer())
     left -= data.length
-    files.push(new AttachmentBuilder(data, { name: `image${files.length + 1}.${a.name.split('.').pop()?.replace(/\W/g, '') || 'png'}` }))
+    files.push(file(data, `image${files.length + 1}.${a.name.split('.').pop()?.replace(/\W/g, '') || 'png'}`))
   }
   return files
 }
@@ -383,10 +385,8 @@ export async function logModCommand(ctx: ChatInputCommandInteraction): Promise<v
 
 // ── wiring ───────────────────────────────────────────────────────────────────
 
-export function registerLogging(client: Client) {
-  /** Listen without ever letting a problem with logging get in the way of the rest. */
-  const on = <K extends keyof ClientEvents>(event: K, run: (...args: ClientEvents[K]) => Promise<unknown>) =>
-    client.on(event, ((...args: ClientEvents[K]) => void run(...args).catch((err) => console.error(`Logging ${event} failed:`, err))) as never)
+function registerLogging(client: Client) {
+  const on = listener(client, 'Logging ')
 
   /** Something that was made or deleted: look up who did it, and log it. */
   const simple = async (guild: Guild | null, key: string, action: AuditLogEvent, id: string, entry: Omit<Parameters<typeof post>[1], 'ids'>, idName: string, about?: { id: string; parentId?: string | null }) => {
@@ -411,7 +411,7 @@ export function registerLogging(client: Client) {
       title: 'Messages bulk deleted',
       color: RED,
       fields: [field('Channel', channel), field('Messages', num(messages.size)), ...by(await audit(channel.guild, AuditLogEvent.MessageBulkDelete, channel.id))],
-      files: [new AttachmentBuilder(Buffer.from(lines.join('\n')), { name: 'messages.txt' })],
+      files: [file(Buffer.from(lines.join('\n')), 'messages.txt')],
       ids: { Channel: channel.id },
     })
   })
@@ -570,3 +570,7 @@ export function registerLogging(client: Client) {
     for (const guild of client.guilds.cache.values()) if (await target(guild, 'member_join').catch(() => null)) await readInvites(guild)
   })
 }
+
+export const logging = defineSystem({
+  listen: registerLogging,
+})

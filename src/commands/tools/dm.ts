@@ -1,23 +1,21 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash, required } from '@/bot/command'
+import { hidden } from '@/bot/helpers/replies'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Tools
-export const help = 'Sends a user a direct message from the bot.'
-export const premium = true
+export default defineCommand({
+  category: 'Tools',
+  help: 'Sends a user a direct message from the bot.',
+  premium: true,
+  data: slash('dm', 'DM a user')
+    .addUserOption(required('user', 'User to DM'))
+    .addStringOption(required('text', 'Message')),
 
-export const data = new SlashCommandBuilder()
-  .setName('dm')
-  .setDescription('DM a user')
-  .addUserOption((o) => o.setName('user').setDescription('User to DM').setRequired(true))
-  .addStringOption((o) => o.setName('text').setDescription('Message').setRequired(true))
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const user = ctx.options.getUser('user', true)
-  try {
-    await user.send(ctx.options.getString('text', true))
-    await ctx.reply({ content: 'Sent!', ephemeral: true })
-  } catch {
-    await ctx.reply({ content: "Couldn't DM that user (they may have DMs closed).", ephemeral: true })
-  }
-}
+  async execute(ctx) {
+    const user = ctx.options.getUser('user', true)
+    try {
+      await user.send(ctx.options.getString('text', true))
+      await ctx.reply(hidden('Sent!'))
+    } catch {
+      await ctx.reply(hidden("Couldn't DM that user (they may have DMs closed)."))
+    }
+  },
+})

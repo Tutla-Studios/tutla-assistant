@@ -3,30 +3,30 @@
  * the database. Who a ticket belongs to is in the IDs of its buttons, and whether it is closed in Discord.
  */
 import {
-  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, ModalBuilder, OverwriteType, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
-  type AnySelectMenuInteraction, type AnyThreadChannel, type ButtonInteraction, type Guild, type GuildMember, type Message, type MessageActionRowComponentBuilder, type ModalSubmitInteraction, type TextChannel,
+    ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, ModalBuilder, OverwriteType, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
+    type AnySelectMenuInteraction, type AnyThreadChannel, type ButtonInteraction, type Guild, type GuildMember, type Message, type MessageActionRowComponentBuilder, type ModalSubmitInteraction, type TextChannel,
 } from 'discord.js'
 import { SettingError } from '@/systems/settings/builder'
 import { infoEmbed } from '@/bot/helpers/embeds'
 import { CommandError } from '@/bot/helpers/errors'
+import { NO_PINGS, file, row, rows, button } from '@/bot/helpers/replies'
 import type { TicketOption, TicketPanelConfig } from './types'
 import { prisma } from '@/lib/database/prisma'
 import { getConfig } from '@/systems/shared/config'
-import { json, knownRoles, line, maybeEmoji, maybePostable, object, objects, oneOf, saved, whole } from '@/systems/shared/input'
+import { knownRoles, line, maybeEmoji, maybePostable, object, objects, oneOf, whole } from '@/systems/shared/input'
 import { buildMessage, channelValues, parseSpec, serverValues, userValues } from '@/systems/shared/messages'
-import { putPanel, removePanel } from '@/systems/shared/panels'
-import { rowsOf } from '@/systems/roles/roles'
+import { changing, deletePanel, savePanel, stored, type Kind } from '@/systems/shared/save'
+import { defineSystem } from '@/systems/shared/system'
 
 export const MAX_PANELS = 15
+const KIND: Kind = { one: 'ticket panel', many: 'ticket panels', max: MAX_PANELS }
 
 // ── setting up ───────────────────────────────────────────────────────────────
 
 export async function saveTicketPanel(guild: Guild, id: unknown, raw: unknown): Promise<void> {
   const input = object(raw)
   const { ticketPanels } = await getConfig(guild.id)
-  const now = ticketPanels.find((p) => p.id === id)
-  if (id !== null && !now) throw new SettingError('That ticket panel no longer exists.')
-  if (!now && ticketPanels.length >= MAX_PANELS) throw new SettingError(`A server can have at most ${MAX_PANELS} ticket panels.`)
+  const now = changing(ticketPanels, id, KIND)
 
   const options = objects(input.options, 25, 'kinds of ticket').map((o): TicketOption => ({
     label: line(o.label, 1, 80, 'The name of a kind of ticket'),
@@ -70,22 +70,11 @@ export async function saveTicketPanel(guild: Guild, id: unknown, raw: unknown): 
     throw new SettingError(`Tutla Assistant can't mention @${silent.name}, which is how its members get into a ticket. Let everyone mention the role, or give Tutla Assistant the permission to mention all roles.`)
   }
 
-  const data = { ...next, message: json(next.message), options: json(next.options), staffRoleIds: json(next.staffRoleIds), openMessage: json(next.openMessage) }
-  const row = now ?? (await prisma.ticketPanel.create({ data: { guildId: guild.id, ...data } }))
-  try {
-    const message = await putPanel(guild, now, next.channelId, next.message, panelComponents({ ...next, id: row.id }))
-    await saved(guild, prisma.ticketPanel.update({ where: { id: row.id }, data: { ...data, messageId: message.id } }))
-  } catch (err) {
-    if (!now) await prisma.ticketPanel.delete({ where: { id: row.id } })
-    throw err
-  }
+  await savePanel(guild, prisma.ticketPanel, now, stored(next), next.message, (id) => panelComponents({ ...next, id }))
 }
 
 export async function deleteTicketPanel(guild: Guild, id: unknown): Promise<void> {
-  const now = (await getConfig(guild.id)).ticketPanels.find((p) => p.id === id)
-  if (!now) throw new SettingError('That ticket panel no longer exists.')
-  await saved(guild, prisma.ticketPanel.deleteMany({ where: { id: now.id, guildId: guild.id } }))
-  await removePanel(guild, now)
+  await deletePanel(guild, prisma.ticketPanel, (await getConfig(guild.id)).ticketPanels, id, KIND)
 }
 
 function panelComponents({ id, style, options, enabled }: Pick<TicketPanelConfig, 'id' | 'style' | 'options' | 'enabled'>): ActionRowBuilder<MessageActionRowComponentBuilder>[] {
@@ -95,11 +84,11 @@ function panelComponents({ id, style, options, enabled }: Pick<TicketPanelConfig
       .setPlaceholder(enabled ? 'Open a ticket' : 'Tickets are closed')
       .setDisabled(!enabled)
       .addOptions(options.map((o, i) => ({ label: o.label, value: String(i), ...(o.description ? { description: o.description } : {}), ...(o.emoji ? { emoji: o.emoji } : {}) })))
-    return [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(menu)]
+    return [row(menu)]
   }
-  return rowsOf(options.map((o, i) => {
-    const button = new ButtonBuilder().setCustomId(`ticket:open:${id}:${i}`).setLabel(o.label).setStyle(ButtonStyle.Primary).setDisabled(!enabled)
-    return o.emoji ? button.setEmoji(o.emoji) : button
+  return rows(options.map((o, i) => {
+    const b = button(`ticket:open:${id}:${i}`, o.label, ButtonStyle.Primary).setDisabled(!enabled)
+    return o.emoji ? b.setEmoji(o.emoji) : b
   }))
 }
 
@@ -186,11 +175,11 @@ async function open(guild: Guild, member: GuildMember, panel: TicketPanelConfig,
 }
 
 function controls(panelId: number, userId: string, closed: boolean): ActionRowBuilder<MessageActionRowComponentBuilder> {
-  const button = (action: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(`ticket:${action}:${panelId}:${userId}`).setLabel(label).setStyle(style)
-  return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
-    closed
-      ? [button('reopen', 'Reopen', ButtonStyle.Success), button('transcript', 'Transcript', ButtonStyle.Secondary), button('delete', 'Delete', ButtonStyle.Danger)]
-      : [button('close', 'Close', ButtonStyle.Danger), button('claim', 'Claim', ButtonStyle.Success), button('transcript', 'Transcript', ButtonStyle.Secondary)],
+  const action = (name: string, label: string, style?: ButtonStyle.Success | ButtonStyle.Danger) => button(`ticket:${name}:${panelId}:${userId}`, label, style)
+  return row<MessageActionRowComponentBuilder>(
+    ...(closed
+      ? [action('reopen', 'Reopen', ButtonStyle.Success), action('transcript', 'Transcript'), action('delete', 'Delete', ButtonStyle.Danger)]
+      : [action('close', 'Close', ButtonStyle.Danger), action('claim', 'Claim', ButtonStyle.Success), action('transcript', 'Transcript')]),
   )
 }
 
@@ -199,7 +188,7 @@ function controls(panelId: number, userId: string, closed: boolean): ActionRowBu
 const mayControl = (member: GuildMember, panel: TicketPanelConfig | undefined) =>
   member.permissions.any([PermissionFlagsBits.Administrator, PermissionFlagsBits.ManageGuild, PermissionFlagsBits.ManageChannels]) || !!panel?.staffRoleIds.some((id) => member.roles.cache.has(id))
 
-export async function onTicketComponent(i: ButtonInteraction | AnySelectMenuInteraction | ModalSubmitInteraction): Promise<void> {
+async function onTicketComponent(i: ButtonInteraction | AnySelectMenuInteraction | ModalSubmitInteraction): Promise<void> {
   if (!i.inCachedGuild()) return
   const [, action, panelId, rest] = i.customId.split(':')
   const panel = await getPanel(i.guild, panelId)
@@ -211,7 +200,7 @@ export async function onTicketComponent(i: ButtonInteraction | AnySelectMenuInte
     if (!panel?.enabled || !option) throw new CommandError("You can't open this kind of ticket anymore.")
     if (action === 'open' && panel.askReason && !i.isModalSubmit()) {
       const input = new TextInputBuilder().setCustomId('reason').setLabel('What is it about?').setStyle(TextInputStyle.Paragraph).setMaxLength(1000)
-      await i.showModal(new ModalBuilder().setCustomId(`ticket:reason:${panel.id}:${panel.options.indexOf(option)}`).setTitle(option.label.slice(0, 45)).addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input)))
+      await i.showModal(new ModalBuilder().setCustomId(`ticket:reason:${panel.id}:${panel.options.indexOf(option)}`).setTitle(option.label.slice(0, 45)).addComponents(row(input)))
       return
     }
     await i.deferReply({ ephemeral: true })
@@ -230,11 +219,11 @@ export async function onTicketComponent(i: ButtonInteraction | AnySelectMenuInte
   switch (action) {
     case 'claim': {
       const embed = infoEmbed().setDescription(`${i.member} is taking care of this ticket.`)
-      await i.reply({ embeds: [embed], allowedMentions: { parse: [] } })
-      const row = controls(id, rest, false)
-      row.components[1].setDisabled(true)
-      if (row.components[1] instanceof ButtonBuilder) row.components[1].setLabel(`Claimed by ${i.member.displayName}`.slice(0, 80))
-      await i.message.edit({ components: [row] }).catch(() => null)
+      await i.reply({ embeds: [embed], allowedMentions: NO_PINGS })
+      const claimed = controls(id, rest, false)
+      claimed.components[1].setDisabled(true)
+      if (claimed.components[1] instanceof ButtonBuilder) claimed.components[1].setLabel(`Claimed by ${i.member.displayName}`.slice(0, 80))
+      await i.message.edit({ components: [claimed] }).catch(() => null)
       return
     }
     case 'close': {
@@ -242,7 +231,7 @@ export async function onTicketComponent(i: ButtonInteraction | AnySelectMenuInte
       await i.message.edit({ components: [] }).catch(() => null)
       if (ticket.isThread()) await ticket.setLocked(true, `Closed by ${i.user.username}`)
       else await ticket.permissionOverwrites.edit(rest, { ViewChannel: false, SendMessages: false }).catch(() => null)
-      await i.editReply({ embeds: [infoEmbed('Ticket closed').setDescription(`Closed by ${i.member}.`)], components: [controls(id, rest, true)], allowedMentions: { parse: [] } })
+      await i.editReply({ embeds: [infoEmbed('Ticket closed').setDescription(`Closed by ${i.member}.`)], components: [controls(id, rest, true)], allowedMentions: NO_PINGS })
       if (panel?.transcriptChannelId) await sendTranscript(i.guild, ticket, panel.transcriptChannelId, i.user.username).catch((err) => console.warn(`Can't post a transcript in ${i.guild.name}:`, err.message))
       if (ticket.isThread()) await ticket.members.remove(rest).catch(() => null)
       return
@@ -284,10 +273,14 @@ async function transcript(ticket: Ticket): Promise<AttachmentBuilder> {
     const files = m.attachments.map((a) => `[file: ${a.name} ${a.url}]`)
     return `[${m.createdAt.toISOString().slice(0, 19).replace('T', ' ')}] ${m.author.username}: ${[m.content, ...embeds, ...files].filter(Boolean).join('\n    ')}`
   })
-  return new AttachmentBuilder(Buffer.from(`${ticket.name} in ${ticket.guild.name}\n\n${lines.join('\n')}\n`), { name: `${slug(ticket.name)}.txt` })
+  return file(Buffer.from(`${ticket.name} in ${ticket.guild.name}\n\n${lines.join('\n')}\n`), `${slug(ticket.name)}.txt`)
 }
 
 async function sendTranscript(guild: Guild, ticket: Ticket, channelId: string, by: string) {
   const channel = guild.channels.cache.get(channelId)
   if (channel?.isTextBased()) await channel.send({ embeds: [infoEmbed(`Ticket ${ticket.name}`).setDescription(`Closed by ${by}.`)], files: [await transcript(ticket)] })
 }
+
+export const tickets = defineSystem({
+  components: { ticket: onTicketComponent },
+})

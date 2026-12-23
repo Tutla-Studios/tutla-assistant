@@ -1,17 +1,15 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
+import { wait } from '@/bot/helpers/timing'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Fun
-export const help = 'Pretends to nuke the server. Nothing actually happens.'
-export const skipChecks = true
+export default defineCommand({
+  category: 'Fun',
+  help: 'Pretends to nuke the server. Nothing actually happens.',
+  skipChecks: true,
+  data: slash('nuke', 'Nuke the server'),
 
-export const data = new SlashCommandBuilder()
-  .setName('nuke')
-  .setDescription('Nuke the server')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  await ctx.reply('Imma go nuke this sh1t. (contact num for ultimate nuking service: `6942014696969`)')
-  await new Promise((r) => setTimeout(r, 2000))
-  await ctx.followUp('Nuking server....')
-}
+  async execute(ctx) {
+    await ctx.reply('Imma go nuke this sh1t. (contact num for ultimate nuking service: `6942014696969`)')
+    await wait(2000)
+    await ctx.followUp('Nuking server....')
+  },
+})

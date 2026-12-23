@@ -4,21 +4,21 @@ import { prisma } from '@/lib/database/prisma'
 import { textMessage } from '@/lib/messages/message-spec'
 import { SettingError } from '@/systems/settings/builder'
 import { getConfig } from '@/systems/shared/config'
-import { json, object, saved, strings, whole } from '@/systems/shared/input'
+import { object, strings, whole } from '@/systems/shared/input'
 import { parseSpec } from '@/systems/shared/messages'
 import { checkPattern } from '@/systems/shared/pattern'
 import type { AutoResponseConfig, MatchKind } from './types'
+import { changing, deleteItem, saveItem, stored, type Kind } from '@/systems/shared/save'
 
 export const MAX_RESPONSES = 50
+const KIND: Kind = { one: 'auto response', many: 'auto responses', max: MAX_RESPONSES }
 export const MAX_TRIGGER = 500
 const MATCHES: readonly MatchKind[] = ['contains', 'word', 'starts', 'exact', 'regex']
 
 export async function saveAutoResponse(guild: Guild, id: unknown, raw: unknown): Promise<AutoResponseConfig> {
   const input = object(raw)
   const { autoResponses } = await getConfig(guild.id)
-  const now = autoResponses.find((r) => r.id === id)
-  if (id !== null && !now) throw new SettingError('That auto response no longer exists.')
-  if (!now && autoResponses.length >= MAX_RESPONSES) throw new SettingError(`A server can have at most ${MAX_RESPONSES} auto responses.`)
+  const now = changing(autoResponses, id, KIND)
 
   const value = <K extends keyof AutoResponseConfig>(key: K, fallback: AutoResponseConfig[K]) => (key in input ? input[key] : (now?.[key] ?? fallback))
   const trigger = String(value('trigger', '')).trim()
@@ -41,12 +41,8 @@ export async function saveAutoResponse(guild: Guild, id: unknown, raw: unknown):
     channelIds: strings(value('channelIds', []), 50).filter((c) => guild.channels.cache.has(c)),
     enabled: value('enabled', true) === true,
   }
-  const data = { ...next, message: json(next.message), channelIds: json(next.channelIds) }
-  const row = await saved(guild, now ? prisma.autoResponse.update({ where: { id: now.id }, data }) : prisma.autoResponse.create({ data: { guildId: guild.id, ...data } }))
+  const row = await saveItem(guild, prisma.autoResponse, now, stored(next))
   return { id: row.id, ...next }
 }
 
-export async function deleteAutoResponse(guild: Guild, id: unknown): Promise<void> {
-  if (typeof id !== 'number') throw new SettingError('Unknown auto response.')
-  await saved(guild, prisma.autoResponse.deleteMany({ where: { id, guildId: guild.id } }))
-}
+export const deleteAutoResponse = (guild: Guild, id: unknown) => deleteItem(guild, prisma.autoResponse, id, KIND)

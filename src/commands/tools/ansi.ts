@@ -1,24 +1,8 @@
 import {
-  SlashCommandBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ActionRowBuilder,
-  ComponentType,
-  type ChatInputCommandInteraction,
+    ComponentType
 } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
-
-export const scope = CommandScope.All
-export const category = CommandCategory.Tools
-export const help =
-  'Turns tagged text into a coloured Discord code block, with text colours, backgrounds and styles.'
-
-export const data = new SlashCommandBuilder()
-  .setName('ansiformat')
-  .setDescription('Format text with ANSI colors and styles')
-  .addStringOption((opt) =>
-    opt.setName('text').setDescription('Text with HTML-like tags e.g. <red>hello</red>').setRequired(true),
-  )
+import { defineCommand, slash, required } from '@/bot/command'
+import { button, hidden, row } from '@/bot/helpers/replies'
 
 const TEXT_COLORS: Record<string, string> = {
   gray:   '30',
@@ -75,29 +59,29 @@ const TUTORIAL = `HTML-like tags are replaced with ANSI escape codes.
 **Example:**
 \`<blue>Hello</blue> <bold><underline>World</underline></bold>\``
 
-export async function execute(interaction: ChatInputCommandInteraction) {
-  const input = interaction.options.getString('text', true)
-  const formatted = formatAnsi(input)
+export default defineCommand({
+  category: 'Tools',
+  help: 'Turns tagged text into a coloured Discord code block, with text colours, backgrounds and styles.',
+  data: slash('ansiformat', 'Format text with ANSI colors and styles')
+    .addStringOption(required('text', 'Text with HTML-like tags e.g. <red>hello</red>')),
 
-  const tutorialBtn = new ButtonBuilder()
-    .setCustomId('ansi_tutorial')
-    .setLabel('Usage Tutorial')
-    .setStyle(ButtonStyle.Secondary)
+  async execute(interaction) {
+    const input = interaction.options.getString('text', true)
+    const formatted = formatAnsi(input)
 
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(tutorialBtn)
+    await interaction.reply({
+      content: `\`\`\`ansi\n${formatted}\x1b[0m\`\`\``,
+      components: [row(button('ansi_tutorial', 'Usage Tutorial'))],
+    })
 
-  await interaction.reply({
-    content: `\`\`\`ansi\n${formatted}\x1b[0m\`\`\``,
-    components: [row],
-  })
+    const collector = interaction.channel?.createMessageComponentCollector({
+      componentType: ComponentType.Button,
+      filter: (i) => i.customId === 'ansi_tutorial',
+      time: 120_000,
+    })
 
-  const collector = interaction.channel?.createMessageComponentCollector({
-    componentType: ComponentType.Button,
-    filter: (i) => i.customId === 'ansi_tutorial',
-    time: 120_000,
-  })
-
-  collector?.on('collect', async (i) => {
-    await i.reply({ content: TUTORIAL, ephemeral: true })
-  })
-}
+    collector?.on('collect', async (i) => {
+      await i.reply(hidden(TUTORIAL))
+    })
+  },
+})

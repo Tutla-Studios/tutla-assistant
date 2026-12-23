@@ -4,12 +4,15 @@ import { prisma } from '@/lib/database/prisma'
 import { embedMessage, type MessageSpec } from '@/lib/messages/message-spec'
 import { SettingError } from '@/systems/settings/builder'
 import { getConfig } from '@/systems/shared/config'
-import { json, object, parseEmoji, postable, saved, whole } from '@/systems/shared/input'
+import { object, parseEmoji, postable, saved, whole } from '@/systems/shared/input'
 import { parseSpec, parseTemplate } from '@/systems/shared/messages'
 import { updateBoard } from './starboards'
 import type { StarboardConfig } from './types'
+import { changing, deletePanel, stored, type Kind } from '@/systems/shared/save'
+import { removePanel } from '@/systems/shared/panels'
 
 export const MAX_STARBOARDS = 10
+const KIND: Kind = { one: 'starboard', many: 'starboards', max: MAX_STARBOARDS }
 export const DEFAULT_ENTRY = '**#${rank}** ${emoji} **${count}** · ${user.mention} in ${channel.mention}\n${message.content}\n[Go to the message](${message.link})'
 
 export const DEFAULT_STARBOARD: Record<'board' | 'log', MessageSpec> = {
@@ -23,9 +26,7 @@ export const DEFAULT_STARBOARD: Record<'board' | 'log', MessageSpec> = {
 export async function saveStarboard(guild: Guild, id: unknown, raw: unknown): Promise<StarboardConfig> {
   const input = object(raw)
   const { starboards } = await getConfig(guild.id)
-  const now = starboards.find((s) => s.id === id)
-  if (id !== null && !now) throw new SettingError('That starboard no longer exists.')
-  if (!now && starboards.length >= MAX_STARBOARDS) throw new SettingError(`A server can have at most ${MAX_STARBOARDS} starboards.`)
+  const now = changing(starboards, id, KIND)
 
   const value = <K extends keyof StarboardConfig>(key: K, fallback: StarboardConfig[K]) => (key in input ? input[key] : (now?.[key] ?? fallback))
   const mode = value('mode', 'board')
@@ -47,7 +48,7 @@ export async function saveStarboard(guild: Guild, id: unknown, raw: unknown): Pr
   // The old message can't move to another channel, and what was collected doesn't fit another emoji.
   const moved = !!now && (now.channelId !== next.channelId || now.mode !== mode)
   const restarted = !!now && (now.emojiKey !== next.emojiKey || now.mode !== mode)
-  const data = { ...next, message: json(next.message), ...(moved ? { messageId: null } : {}) }
+  const data = { ...stored(next), ...(moved ? { messageId: null } : {}) }
   const row = await saved(
     guild,
     prisma.$transaction(async (tx) => {
@@ -55,20 +56,12 @@ export async function saveStarboard(guild: Guild, id: unknown, raw: unknown): Pr
       return now ? tx.starboard.update({ where: { id: now.id }, data }) : tx.starboard.create({ data: { guildId: guild.id, ...data } })
     }),
   )
-  if (moved) await removeBoardMessage(guild, now)
+  // A board that is no longer updated would only be confusing.
+  if (moved) await removePanel(guild, now)
   await updateBoard(guild, row.id)
   return (await getConfig(guild.id)).starboards.find((s) => s.id === row.id) ?? { ...next, id: row.id, messageId: row.messageId }
 }
 
 export async function deleteStarboard(guild: Guild, id: unknown): Promise<void> {
-  const board = (await getConfig(guild.id)).starboards.find((s) => s.id === id)
-  if (!board) throw new SettingError('That starboard no longer exists.')
-  await saved(guild, prisma.starboard.deleteMany({ where: { id: board.id, guildId: guild.id } }))
-  await removeBoardMessage(guild, board)
-}
-
-/** A board that is no longer updated would only be confusing. */
-async function removeBoardMessage(guild: Guild, board: StarboardConfig) {
-  const channel = guild.channels.cache.get(board.channelId)
-  if (board.messageId && channel?.isTextBased()) await channel.messages.delete(board.messageId).catch(() => null)
+  await deletePanel(guild, prisma.starboard, (await getConfig(guild.id)).starboards, id, KIND)
 }

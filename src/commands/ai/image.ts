@@ -1,15 +1,11 @@
-import { SlashCommandBuilder, AttachmentBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
 import { infoEmbed } from '@/bot/helpers/embeds'
 import { CommandError } from '@/bot/helpers/errors'
 import { fetchBuffer } from '@/bot/helpers/http'
 import { randInt } from '@/bot/helpers/random'
 import { clip } from '@/bot/helpers/text'
-
-export const scope = CommandScope.All
-export const category = CommandCategory.AI
-export const help = 'Generates an image from a text prompt, in the style you pick.'
-export const premium = true
+import { file } from '@/bot/helpers/replies'
+import { wait } from '@/bot/helpers/timing'
 
 /** What each style adds to the prompt. */
 const STYLES: Record<string, { label: string; prompt: (text: string) => string }> = {
@@ -23,20 +19,6 @@ const STYLES: Record<string, { label: string; prompt: (text: string) => string }
 }
 const AVATAR = 'avatar'
 
-export const data = new SlashCommandBuilder()
-  .setName('image')
-  .setDescription('Generate an AI Image')
-  .addStringOption((opt) => opt.setName('prompt').setDescription('What to generate').setRequired(true).setMaxLength(800))
-  .addStringOption((opt) =>
-    opt
-      .setName('style')
-      .setDescription('How it should look')
-      .addChoices(
-        ...Object.entries(STYLES).map(([value, s]) => ({ name: s.label, value })),
-        { name: 'Cartoon avatar (instant, same prompt = same face)', value: AVATAR },
-      ),
-  )
-
 async function generate(prompt: string): Promise<Buffer> {
   // The service is free and shared, and now and then turns a request away that works a moment later.
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -45,27 +27,44 @@ async function generate(prompt: string): Promise<Buffer> {
       { signal: AbortSignal.timeout(90_000) },
     ).catch(() => null)
     if (image?.length) return image
-    await new Promise((done) => setTimeout(done, 3000))
+    await wait(3000)
   }
   throw new CommandError('The image service is busy. Try again in a minute.')
 }
 
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const prompt = ctx.options.getString('prompt', true)
-  const style = ctx.options.getString('style') ?? 'default'
-  await ctx.deferReply()
+export default defineCommand({
+  category: 'AI',
+  help: 'Generates an image from a text prompt, in the style you pick.',
+  premium: true,
+  data: slash('image', 'Generate an AI Image')
+    .addStringOption((opt) => opt.setName('prompt').setDescription('What to generate').setRequired(true).setMaxLength(800))
+    .addStringOption((opt) =>
+      opt
+        .setName('style')
+        .setDescription('How it should look')
+        .addChoices(
+          ...Object.entries(STYLES).map(([value, s]) => ({ name: s.label, value })),
+          { name: 'Cartoon avatar (instant, same prompt = same face)', value: AVATAR },
+        ),
+    ),
 
-  const image =
-    style === AVATAR
-      ? await fetchBuffer(`https://api.dicebear.com/9.x/adventurer/png?size=256&backgroundColor=b6e3f4,c0aede,d1d4f9&seed=${encodeURIComponent(prompt)}`)
-      : await generate(STYLES[style].prompt(prompt))
+  async execute(ctx) {
+    const prompt = ctx.options.getString('prompt', true)
+    const style = ctx.options.getString('style') ?? 'default'
+    await ctx.deferReply()
 
-  await ctx.editReply({
-    embeds: [
-      infoEmbed(style === AVATAR ? 'Cartoon avatar' : STYLES[style].label)
-        .setDescription(clip(prompt, 1000))
-        .setImage('attachment://image.png'),
-    ],
-    files: [new AttachmentBuilder(image, { name: 'image.png' })],
-  })
-}
+    const image =
+      style === AVATAR
+        ? await fetchBuffer(`https://api.dicebear.com/9.x/adventurer/png?size=256&backgroundColor=b6e3f4,c0aede,d1d4f9&seed=${encodeURIComponent(prompt)}`)
+        : await generate(STYLES[style].prompt(prompt))
+
+    await ctx.editReply({
+      embeds: [
+        infoEmbed(style === AVATAR ? 'Cartoon avatar' : STYLES[style].label)
+          .setDescription(clip(prompt, 1000))
+          .setImage('attachment://image.png'),
+      ],
+      files: [file(image, 'image.png')],
+    })
+  },
+})

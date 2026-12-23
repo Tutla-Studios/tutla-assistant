@@ -1,20 +1,15 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash, required } from '@/bot/command'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Tools
-export const help = 'Insults the user you pick with a randomly chosen roast.'
+export default defineCommand({
+  category: 'Tools',
+  help: 'Insults the user you pick with a randomly chosen roast.',
+  data: slash('roast', 'Roast/Insult')
+    .addUserOption(required('user', 'User to roast')),
 
-export const data = new SlashCommandBuilder()
-  .setName('roast')
-  .setDescription('Roast/Insult')
-  .addUserOption((opt) =>
-    opt.setName('user').setDescription('User to roast').setRequired(true),
-  )
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const target = ctx.options.getUser('user', true)
-  const res = await fetch('https://evilinsult.com/generate_insult.php?lang=en&type=json')
-  const data = await res.json() as { insult: string }
-  await ctx.reply(`${target} ${data.insult}`)
-}
+  async execute(ctx) {
+    const target = ctx.options.getUser('user', true)
+    const res = await fetch('https://evilinsult.com/generate_insult.php?lang=en&type=json')
+    const data = await res.json() as { insult: string }
+    await ctx.reply(`${target} ${data.insult}`)
+  },
+})

@@ -1,17 +1,14 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
 import { infoEmbed } from '@/bot/helpers/embeds'
 import pkg from '../../../package.json'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Bot
-export const help = 'Shows which version of the bot is running.'
-export const skipChecks = true
+export default defineCommand({
+  category: 'Bot',
+  help: 'Shows which version of the bot is running.',
+  skipChecks: true,
+  data: slash('version', 'Tutla Assistance Version'),
 
-export const data = new SlashCommandBuilder()
-  .setName('version')
-  .setDescription('Tutla Assistance Version')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  await ctx.reply({ embeds: [infoEmbed('Tutla Assistance').setDescription(`Version ${pkg.version}`)] })
-}
+  async execute(ctx) {
+    await ctx.reply({ embeds: [infoEmbed('Tutla Assistance').setDescription(`Version ${pkg.version}`)] })
+  },
+})

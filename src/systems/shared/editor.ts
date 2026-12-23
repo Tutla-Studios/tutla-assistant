@@ -1,26 +1,24 @@
 /** The message editor in Discord: a private preview with buttons. Everything that has a custom message uses it. */
 import { randomBytes } from 'node:crypto'
 import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ChannelSelectMenuBuilder,
-  LabelBuilder,
-  ModalBuilder,
-  PermissionFlagsBits,
-  StringSelectMenuBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-  type ButtonInteraction,
-  type ChatInputCommandInteraction,
-  type ModalSubmitInteraction,
+    ButtonStyle,
+    ChannelSelectMenuBuilder,
+    LabelBuilder,
+    ModalBuilder,
+    PermissionFlagsBits,
+    StringSelectMenuBuilder,
+    TextInputBuilder,
+    TextInputStyle,
+    type ButtonInteraction,
+    type ChatInputCommandInteraction,
+    type ModalSubmitInteraction
 } from 'discord.js'
 import { emptyEmbed, isEmpty, LIMITS, type EmbedSpec, type MessageSpec } from '@/lib/messages/message-spec'
 import { CONTEXTS, sampleValues, type TemplateContext } from '@/lib/messages/template'
 import { cacheDelete, cacheGet, cacheSet } from '@/lib/database/redis'
-import { SettingError } from '@/systems/settings/builder'
 import { CommandError } from '@/bot/helpers/errors'
 import { clip } from '@/bot/helpers/text'
+import { NO_PINGS, hidden, row, button } from '@/bot/helpers/replies'
 import type { GreetingKind } from '@/systems/greetings/types'
 import { buildMessage, channelValues, parseSpec, serverValues, userValues } from './messages'
 import { saveAutoResponse } from '@/systems/autoresponder/save'
@@ -79,30 +77,30 @@ async function loadDraft(i: ButtonInteraction | ModalSubmitInteraction): Promise
 
 function view(i: ChatInputCommandInteraction | ButtonInteraction | ModalSubmitInteraction, id: string, { target, spec }: Draft, notice = '') {
   if (!i.inCachedGuild()) throw new CommandError('This only works in servers I have been added to.')
-  const button = (action: string, label: string, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(`embed:${action}:${id}`).setLabel(label).setStyle(style)
+  const action = (name: string, label: string, style?: ButtonStyle.Success | ButtonStyle.Primary) => button(`embed:${name}:${id}`, label, style)
   const values = { ...sampleValues(context(target)), ...serverValues(i.guild), ...userValues(i.user, i.member), ...channelValues(i.channel) }
   const built = isEmpty(spec) ? null : buildMessage(spec, values)
   const head = `${notice ? `${notice}\n` : ''}-# Editing ${describe(target)}. ${built ? 'Preview:' : 'It is still empty.'}`
   return {
     content: clip(`${head}\n${built?.content ?? ''}`),
     embeds: built?.embeds ?? [],
-    allowedMentions: { parse: [] },
+    allowedMentions: NO_PINGS,
     components: [
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        button('content', 'Text'),
-        button('embed', 'Embed text'),
-        button('author', 'Author and footer'),
-        button('look', 'Images and colour'),
+      row(
+        action('content', 'Text'),
+        action('embed', 'Embed text'),
+        action('author', 'Author and footer'),
+        action('look', 'Images and colour'),
       ),
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        button('field', 'Add field'),
-        button('unfield', 'Remove field').setDisabled(!spec.embed?.fields.length),
-        button('unembed', 'Remove embed').setDisabled(!spec.embed),
-        button('variables', 'Variables'),
+      row(
+        action('field', 'Add field'),
+        action('unfield', 'Remove field').setDisabled(!spec.embed?.fields.length),
+        action('unembed', 'Remove embed').setDisabled(!spec.embed),
+        action('variables', 'Variables'),
       ),
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        button('save', 'Save', ButtonStyle.Success).setDisabled(!built),
-        ...(target.type === 'embed' ? [button('send', 'Send', ButtonStyle.Primary).setDisabled(!built)] : []),
+      row(
+        action('save', 'Save', ButtonStyle.Success).setDisabled(!built),
+        ...(target.type === 'embed' ? [action('send', 'Send', ButtonStyle.Primary).setDisabled(!built)] : []),
       ),
     ],
   }
@@ -175,19 +173,13 @@ function modalFor(action: string, id: string, { target, spec }: Draft): ModalBui
 
 // ── buttons and modals ───────────────────────────────────────────────────────
 
-/** What the user can fix is shown to them. */
-const friendly = <T>(run: Promise<T>): Promise<T> =>
-  run.catch((err) => {
-    throw err instanceof SettingError ? new CommandError(err.message) : err
-  })
-
 export async function onEditorButton(i: ButtonInteraction) {
   const { id, draft } = await loadDraft(i)
   const action = i.customId.split(':')[1]
 
   if (action === 'variables') {
     const list = CONTEXTS[context(draft.target)].map((v) => `\`\${${v.name}}\` ${v.description}`).join('\n')
-    await i.reply({ content: clip(`${list}\n\nWhen a variable can be empty, say what to use instead: \`\${user.nickname || "friend"}\``), ephemeral: true })
+    await i.reply(hidden(clip(`${list}\n\nWhen a variable can be empty, say what to use instead: \`\${user.nickname || "friend"}\``)))
     return
   }
   if (action === 'unembed') {
@@ -199,7 +191,7 @@ export async function onEditorButton(i: ButtonInteraction) {
   // Embeds need a name. Everything else already has its place.
   if (action === 'save' && draft.target.type !== 'embed') {
     await i.deferUpdate()
-    await friendly(saveTo(i, draft))
+    await saveTo(i, draft)
     local.delete(id)
     await cacheDelete(`draft:${id}`)
     await i.editReply({ ...view(i, id, draft, '**Saved.**'), components: [] })
@@ -223,7 +215,7 @@ export async function onEditorModal(i: ModalSubmitInteraction) {
   const yes = (name: string) => i.fields.getStringSelectValues(name)[0] === 'yes'
 
   if (action === 'save' && draft.target.type === 'embed') {
-    const { name } = await friendly(saveEmbed(i.guild, get('name'), draft.spec))
+    const { name } = await saveEmbed(i.guild, get('name'), draft.spec)
     draft.target.name = name
     await saveDraft(id, draft)
     await i.update(view(i, id, draft, `**Saved as "${name}".** Send it again any time with \`/embed send\`.`))
@@ -235,7 +227,7 @@ export async function onEditorModal(i: ModalSubmitInteraction) {
     const may = channel?.permissionsFor(i.member)
     if (!may?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages])) throw new CommandError("You can't send messages in that channel.")
     await i.deferUpdate()
-    const url = await friendly(sendEmbed(i.guild, picked!.id, draft.spec, { sender: { ...userValues(i.user, i.member) }, everyone: may.has(PermissionFlagsBits.MentionEveryone) }))
+    const url = await sendEmbed(i.guild, picked!.id, draft.spec, { sender: { ...userValues(i.user, i.member) }, everyone: may.has(PermissionFlagsBits.MentionEveryone) })
     await i.editReply(view(i, id, draft, `**Sent:** ${url}`))
     return
   }
@@ -253,7 +245,7 @@ export async function onEditorModal(i: ModalSubmitInteraction) {
     default: return
   }
   // Setting a colour before writing anything is fine: only saving needs the rest.
-  draft.spec = isEmpty(next) ? next : await friendly((async () => parseSpec(next, context(draft.target)))())
+  draft.spec = isEmpty(next) ? next : parseSpec(next, context(draft.target))
   await saveDraft(id, draft)
   await i.update(view(i, id, draft))
 }

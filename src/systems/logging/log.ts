@@ -2,6 +2,8 @@
 import { AttachmentBuilder, AuditLogEvent, EmbedBuilder, PermissionFlagsBits, type Guild, type GuildAuditLogsEntry, type GuildTextBasedChannel, type User } from 'discord.js'
 import { getConfig } from '@/systems/shared/config'
 import { field } from '@/bot/helpers/embeds'
+import { NO_PINGS } from '@/bot/helpers/replies'
+import { wait } from '@/bot/helpers/timing'
 import { eventSetting, findLogEvent } from './events'
 
 export const GREEN = 0x4caf7d
@@ -66,7 +68,7 @@ function push(channel: GuildTextBasedChannel, item: Waiting) {
 async function drain(channel: GuildTextBasedChannel) {
   const list = queue.get(channel.id)!
   while (list.length) {
-    await new Promise((r) => setTimeout(r, 700))
+    await wait(700)
     const batch: Waiting = { embeds: [], files: [] }
     let length = 0
     while (list.length && batch.embeds.length < 10) {
@@ -79,7 +81,7 @@ async function drain(channel: GuildTextBasedChannel) {
       length += size
       list.shift()
     }
-    await channel.send({ ...batch, allowedMentions: { parse: [] } }).catch((err: Error) => console.warn(`Can't log in #${channel.name} (${channel.guild.name}):`, err.message))
+    await channel.send({ ...batch, allowedMentions: NO_PINGS }).catch((err: Error) => console.warn(`Can't log in #${channel.name} (${channel.guild.name}):`, err.message))
   }
   queue.delete(channel.id)
 }
@@ -129,7 +131,7 @@ export async function audit(guild: Guild, actions: AuditLogEvent | AuditLogEvent
   for (let tries = 0; tries < 5; tries++) {
     const found = recent.get(guild.id)?.findLast((e) => wanted.includes(e.action) && (targetId === null || e.targetId === targetId) && Date.now() - e.at < KEEP_MS && matches(e.entry))
     if (found) return found.entry
-    await new Promise((r) => setTimeout(r, 350))
+    await wait(350)
   }
   return null
 }

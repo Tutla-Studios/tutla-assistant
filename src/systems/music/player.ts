@@ -1,25 +1,24 @@
 /** One music player per server: its voice connection, queue and "now playing" message. */
 import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ChannelType,
-  EmbedBuilder,
-  PermissionFlagsBits,
-  type GuildTextBasedChannel,
-  type Message,
-  type VoiceBasedChannel,
+    ButtonStyle,
+    ChannelType,
+    EmbedBuilder,
+    PermissionFlagsBits,
+    type GuildTextBasedChannel,
+    type Message,
+    type VoiceBasedChannel
 } from 'discord.js'
 import {
-  AudioPlayerStatus,
-  NoSubscriberBehavior,
-  VoiceConnectionStatus,
-  createAudioPlayer,
-  entersState,
-  joinVoiceChannel,
-  type VoiceConnection,
+    AudioPlayerStatus,
+    NoSubscriberBehavior,
+    VoiceConnectionStatus,
+    createAudioPlayer,
+    entersState,
+    joinVoiceChannel,
+    type VoiceConnection,
 } from '@discordjs/voice'
 import { CommandError } from '@/bot/helpers/errors'
+import { NO_PINGS, row, button } from '@/bot/helpers/replies'
 import { openStream, type AudioStream } from './stream'
 import { videoFor, type Track } from './sources'
 
@@ -255,16 +254,14 @@ export class MusicPlayer {
         { name: 'Up next', value: this.queue[0] ? trackLink(this.queue[0]) : 'Nothing', inline: true },
       )
     if (t.thumbnail) embed.setThumbnail(t.thumbnail)
-    const button = (id: string, label: string, style = ButtonStyle.Secondary) =>
-      new ButtonBuilder().setCustomId(`player:${id}`).setLabel(label).setStyle(style)
     return {
       embeds: [embed],
       components: [
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          button('toggle', this.paused ? 'Resume' : 'Pause'),
-          button('skip', 'Skip'),
-          button('loop', `Loop: ${this.loop}`),
-          button('stop', 'Stop', ButtonStyle.Danger),
+        row(
+          button('player:toggle', this.paused ? 'Resume' : 'Pause'),
+          button('player:skip', 'Skip'),
+          button('player:loop', `Loop: ${this.loop}`),
+          button('player:stop', 'Stop', ButtonStyle.Danger),
         ),
       ],
     }
@@ -277,12 +274,12 @@ export class MusicPlayer {
 
   private async announce() {
     await this.clearMessage()
-    this.message = await this.send({ ...this.view(), allowedMentions: { parse: [] } })
+    this.message = await this.send({ ...this.view(), allowedMentions: NO_PINGS })
     if (this.closed) await this.clearMessage()
   }
 
   private async updateMessage() {
-    await this.message?.edit({ ...this.view(), allowedMentions: { parse: [] } }).catch(() => null)
+    await this.message?.edit({ ...this.view(), allowedMentions: NO_PINGS }).catch(() => null)
   }
 
   private async clearMessage() {

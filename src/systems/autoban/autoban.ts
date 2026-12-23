@@ -2,13 +2,16 @@
 import { PermissionFlagsBits, type Guild, type GuildMember } from 'discord.js'
 import { SettingError } from '@/systems/settings/builder'
 import { field, infoEmbed, when } from '@/bot/helpers/embeds'
+import { NO_PINGS } from '@/bot/helpers/replies'
 import { type AutoBanConfig, signCount } from './types'
 import { prisma } from '@/lib/database/prisma'
 import { premiumPattern } from '@/systems/autodelete/autodelete'
 import { getConfig } from '@/systems/shared/config'
-import { json, maybePostable, object, oneOf, phrases, saved, whole, type Editor } from '@/systems/shared/input'
+import { json, maybePostable, object, oneOf, phrases, whole, type Editor } from '@/systems/shared/input'
 import { findPattern } from '@/systems/shared/pattern'
 import { plain } from '@/systems/autodelete/swears'
+import { defineSystem } from '@/systems/shared/system'
+import { saveSingle } from '@/systems/shared/save'
 
 const PERMISSION = { ban: PermissionFlagsBits.BanMembers, kick: PermissionFlagsBits.KickMembers, timeout: PermissionFlagsBits.ModerateMembers }
 const DONE = { ban: 'banned', kick: 'kicked', timeout: 'timed out for a day' }
@@ -32,7 +35,7 @@ export async function saveAutoBan(guild: Guild, raw: unknown, editor: Editor): P
   if (signs && next.needed > signs) throw new SettingError(`You look for ${signs} ${signs === 1 ? 'sign' : 'signs'}, so an account can't have ${next.needed}.`)
   if (next.enabled && !guild.members.me?.permissions.has(PERMISSION[next.action])) throw new SettingError(`Tutla Assistant doesn't have the permission to ${next.action} members here.`)
   const data = { ...next, words: json(next.words) }
-  await saved(guild, prisma.autoBan.upsert({ where: { guildId: guild.id }, update: data, create: { guildId: guild.id, ...data } }))
+  await saveSingle(guild, prisma.autoBan, data)
 }
 
 /** Names that look made by a program: "kmzqwxrt", "anna_lopez48213". */
@@ -54,7 +57,7 @@ export function spamSigns(config: AutoBanConfig, user: { username: string; displ
 }
 
 /** True when the member was removed, so they shouldn't be welcomed. */
-export async function checkNewMember(member: GuildMember): Promise<boolean> {
+async function checkNewMember(member: GuildMember): Promise<boolean> {
   const config = (await getConfig(member.guild.id)).autoBan
   if (!config.enabled || member.user.bot) return false
   const signs = spamSigns(config, member.user)
@@ -75,7 +78,11 @@ export async function checkNewMember(member: GuildMember): Promise<boolean> {
       .setThumbnail(member.user.displayAvatarURL())
       .addFields(field('User', `${member.user} (${member.user.username})`), field('Account made', when(member.user.createdAt)), field('Why', signs.join('\n'), false))
       .setFooter({ text: `User: ${member.id}` })
-    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null)
+    await channel.send({ embeds: [embed], allowedMentions: NO_PINGS }).catch(() => null)
   }
   return config.action !== 'timeout'
 }
+
+export const autoban = defineSystem({
+  guard: { member: checkNewMember },
+})

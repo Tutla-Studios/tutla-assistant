@@ -1,38 +1,11 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash, required, named } from '@/bot/command'
 import { infoEmbed, when } from '@/bot/helpers/embeds'
 import { fetchJson } from '@/bot/helpers/http'
+import { searchCommons, WIKI_HEADERS } from '@/bot/helpers/wikimedia'
 import { clip } from '@/bot/helpers/text'
 import { cached } from '@/lib/database/redis'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Computing
-export const help = 'Searches DuckDuckGo, Wikipedia, Wikimedia, the Tutla blog, or universities by country.'
-
-export const data = new SlashCommandBuilder()
-  .setName('search')
-  .setDescription('Search the web')
-  .addStringOption((o) =>
-    o
-      .setName('engine')
-      .setDescription('Select a search engine')
-      .setRequired(true)
-      .addChoices(
-        { name: 'DuckDuckGo', value: 'ddg' },
-        { name: 'Tutla blog', value: 'tutla' },
-        { name: 'Wikimedia', value: 'wm' },
-        { name: 'Wikipedia', value: 'wiki' },
-        { name: 'Universities in a country', value: 'uns' },
-      ),
-  )
-  .addStringOption((o) => o.setName('search').setDescription('Search query').setRequired(true))
-  .addIntegerOption((o) =>
-    o.setName('results').setDescription('Number of results (default 3)').setMinValue(1).setMaxValue(10),
-  )
-
 const ENGINES: Record<string, string> = { ddg: 'DuckDuckGo', tutla: 'Tutla blog', wm: 'Wikimedia', wiki: 'Wikipedia', uns: 'Universities' }
-
-const WIKI_HEADERS = { 'User-Agent': 'tutla-assistant (Discord bot)' }
 
 interface DdgTopic {
   Name?: string
@@ -62,20 +35,8 @@ async function duckduckgo(query: string, results: number): Promise<string> {
 }
 
 async function wikimedia(query: string, results: number): Promise<string> {
-  const params = new URLSearchParams({
-    action: 'query',
-    format: 'json',
-    generator: 'search',
-    gsrsearch: query,
-    gsrlimit: String(results),
-    gsrnamespace: '6',
-    prop: 'imageinfo',
-    iiprop: 'url',
-  })
-  const data = await fetchJson<any>(`https://commons.wikimedia.org/w/api.php?${params}`, { headers: WIKI_HEADERS })
-  const pages = Object.values<any>(data.query?.pages ?? {})
   let out = ''
-  for (const page of pages) {
+  for (const page of await searchCommons(query, results)) {
     const url = page.imageinfo?.[0]?.url
     const name = String(page.title ?? 'Image').replace(/^File:|\.\w+$/g, '').replace(/[[\]_]/g, ' ')
     if (url) out += `[${name}](${url})\n`
@@ -146,34 +107,55 @@ async function tutla(query: string, results: number): Promise<string> {
     .join('\n')
 }
 
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const engine = ctx.options.getString('engine', true)
-  const query = ctx.options.getString('search', true)
-  const results = ctx.options.getInteger('results') ?? 3
+export default defineCommand({
+  category: 'Computing',
+  help: 'Searches DuckDuckGo, Wikipedia, Wikimedia, the Tutla blog, or universities by country.',
+  data: slash('search', 'Search the web')
+    .addStringOption((o) =>
+      o
+        .setName('engine')
+        .setDescription('Select a search engine')
+        .setRequired(true)
+        .addChoices(
+          { name: 'DuckDuckGo', value: 'ddg' },
+          { name: 'Tutla blog', value: 'tutla' },
+          { name: 'Wikimedia', value: 'wm' },
+          { name: 'Wikipedia', value: 'wiki' },
+          { name: 'Universities in a country', value: 'uns' },
+        ),
+    )
+    .addStringOption(required('search', 'Search query'))
+    .addIntegerOption(named('results', 'Number of results (default 3)', { min: 1, max: 10 })),
 
-  await ctx.deferReply()
+  async execute(ctx) {
+    const engine = ctx.options.getString('engine', true)
+    const query = ctx.options.getString('search', true)
+    const results = ctx.options.getInteger('results') ?? 3
 
-  let out: string
-  switch (engine) {
-    case 'ddg':
-      out = await duckduckgo(query, results)
-      break
-    case 'wm':
-      out = await wikimedia(query, results)
-      break
-    case 'wiki':
-      out = await wikipedia(query, results)
-      break
-    case 'uns':
-      out = await universities(query)
-      break
-    default:
-      out = await tutla(query, results)
-  }
-  const embed = infoEmbed(`${ENGINES[engine]}: ${query}`).setDescription(clip(out.trim(), 4000) || 'Nothing found.')
-  if (engine === 'wm') {
-    const picture = out.match(/\((https:[^)\s]+\.(?:jpe?g|png|gif|webp))\b/i)?.[1]
-    if (picture) embed.setImage(picture)
-  }
-  await ctx.editReply({ embeds: [embed] })
-}
+    await ctx.deferReply()
+
+    let out: string
+    switch (engine) {
+      case 'ddg':
+        out = await duckduckgo(query, results)
+        break
+      case 'wm':
+        out = await wikimedia(query, results)
+        break
+      case 'wiki':
+        out = await wikipedia(query, results)
+        break
+      case 'uns':
+        out = await universities(query)
+        break
+      default:
+        out = await tutla(query, results)
+    }
+    const embed = infoEmbed(`${ENGINES[engine]}: ${query}`).setDescription(clip(out.trim(), 4000) || 'Nothing found.')
+    if (engine === 'wm') {
+      const picture = out.match(/\((https:[^)\s]+\.(?:jpe?g|png|gif|webp))\b/i)?.[1]
+      if (picture) embed.setImage(picture)
+    }
+    await ctx.editReply({ embeds: [embed] })
+  },
+})

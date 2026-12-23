@@ -3,11 +3,15 @@ import { AttachmentBuilder, ChannelType, type Client, type Guild, type GuildMemb
 import { createCanvas, GlobalFonts, loadImage, type SKRSContext2D } from '@napi-rs/canvas'
 import { SettingError } from '@/systems/settings/builder'
 import { fontPath } from '@/bot/helpers/images'
+import { Cooldowns } from '@/bot/helpers/timing'
+import { file } from '@/bot/helpers/replies'
 import { type LeaderboardEntry, levelOf, type LevelsConfig, MAX_LEVEL, MAX_XP, xpForLevel } from './types'
 import { prisma } from '@/lib/database/prisma'
 import { getConfig } from '@/systems/shared/config'
-import { giveable, json, knownRoles, maybePostable, object, objects, oneOf, saved, strings, whole } from '@/systems/shared/input'
+import { giveable, knownRoles, maybePostable, object, objects, oneOf, strings, whole } from '@/systems/shared/input'
 import { buildMessage, channelValues, parseSpec, serverValues, userValues } from '@/systems/shared/messages'
+import { defineSystem, SECOND } from '@/systems/shared/system'
+import { saveSingle, stored } from '@/systems/shared/save'
 
 // ── setting up ───────────────────────────────────────────────────────────────
 
@@ -36,14 +40,13 @@ export async function saveLevels(guild: Guild, raw: unknown): Promise<void> {
   }
   if (next.minXp > next.maxXp) throw new SettingError("The least XP can't be more than the most XP.")
   if (next.announce === 'channel' && !next.channelId) throw new SettingError('Choose the channel for new levels.')
-  const data = { ...next, message: json(next.message), rewards: json(next.rewards), ignoredChannels: json(next.ignoredChannels), ignoredRoles: json(next.ignoredRoles), boosts: json(next.boosts) }
-  await saved(guild, prisma.levelConfig.upsert({ where: { guildId: guild.id }, update: data, create: { guildId: guild.id, ...data } }))
+  await saveSingle(guild, prisma.levelConfig, stored(next))
 }
 
 // ── earning ──────────────────────────────────────────────────────────────────
 
 /** "<server>:<user>" to when their next message counts. */
-const cooldowns = new Map<string, number>()
+const cooldowns = new Cooldowns(20_000)
 
 /** XP with the member's best boost. */
 function boosted(config: LevelsConfig, member: GuildMember, xp: number): number {
@@ -54,22 +57,20 @@ function boosted(config: LevelsConfig, member: GuildMember, xp: number): number 
 const ignored = (config: LevelsConfig, member: GuildMember, ...channels: (string | null | undefined)[]) =>
   config.ignoredRoles.some((id) => member.roles.cache.has(id)) || channels.some((id) => !!id && config.ignoredChannels.includes(id))
 
-export async function earnFromMessage(message: Message<true>): Promise<void> {
+async function earnFromMessage(message: Message<true>): Promise<void> {
   const config = (await getConfig(message.guildId)).levels
   if (!config.enabled) return
   const key = `${message.guildId}:${message.author.id}`
-  const now = Date.now()
-  if ((cooldowns.get(key) ?? 0) > now) return
+  if (cooldowns.left(key)) return
   const member = message.member ?? (await message.guild.members.fetch(message.author.id).catch(() => null))
   if (!member || ignored(config, member, message.channelId, message.channel.parentId, message.channel.isThread() ? message.channel.parent?.parentId : null)) return
-  cooldowns.set(key, now + config.cooldown * 1000)
-  if (cooldowns.size > 20_000) for (const [k, until] of cooldowns) if (until <= now) cooldowns.delete(k)
+  cooldowns.start(key, config.cooldown * 1000)
   const xp = config.minXp + Math.floor(Math.random() * (config.maxXp - config.minXp + 1))
   await earn(member, config, boosted(config, member, xp), { messages: 1 }, message.channel)
 }
 
 /** A minute of talking for everyone in a voice channel with somebody else. */
-export async function earnFromVoice(client: Client): Promise<void> {
+async function earnFromVoice(client: Client): Promise<void> {
   for (const guild of client.guilds.cache.values()) {
     if (guild.voiceStates.cache.size < 2) continue
     const config = (await getConfig(guild.id)).levels
@@ -132,7 +133,7 @@ async function announce(member: GuildMember, config: LevelsConfig, level: number
 }
 
 /** Members who come back get their level roles back. */
-export async function restoreRewards(member: GuildMember): Promise<void> {
+async function restoreRewards(member: GuildMember): Promise<void> {
   const config = (await getConfig(member.guild.id)).levels
   if (!config.enabled || !config.rewards.length || member.user.bot) return
   const row = await prisma.memberLevel.findUnique({ where: { guildId_userId: { guildId: member.guild.id, userId: member.id } } })
@@ -234,7 +235,13 @@ export async function levelCard(member: { displayName: string; avatarUrl: string
   const part = Math.min(1, stats.into / stats.next)
   if (part > 0) box(232, 146, Math.max(34, (w - 272) * part), 34, 17, '#cdb17f')
   text(`${short(stats.xp)} XP · ${short(stats.messages)} messages · ${short(stats.voiceMinutes)} voice minutes`, 232, 208, 18, '#8d8168')
-  return new AttachmentBuilder(await canvas.encode('png'), { name: 'level.png' })
+  return file(await canvas.encode('png'), 'level.png')
 }
 
 export { xpForLevel }
+
+export const levels = defineSystem({
+  onMemberJoin: restoreRewards,
+  onMessage: earnFromMessage,
+  timers: [{ name: 'Voice XP', every: 60 * SECOND, run: earnFromVoice }],
+})

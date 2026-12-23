@@ -5,12 +5,15 @@ import { SettingError } from '@/systems/settings/builder'
 import type { AutoDeleteRule } from './types'
 import { prisma } from '@/lib/database/prisma'
 import { getConfig } from '@/systems/shared/config'
-import { json, line, object, phrases, saved, strings, whole, type Editor } from '@/systems/shared/input'
+import { json, line, object, phrases, strings, whole, type Editor } from '@/systems/shared/input'
 import { buildMessage, channelValues, parseSpec, serverValues, userValues } from '@/systems/shared/messages'
 import { checkPattern, findPattern } from '@/systems/shared/pattern'
 import { hasNonAscii, hasPhrase, hasSwear } from './swears'
+import { changing, deleteItem, saveItem, stored, type Kind } from '@/systems/shared/save'
+import { defineSystem, SECOND } from '@/systems/shared/system'
 
 export const MAX_RULES = 25
+const KIND: Kind = { one: 'rule', many: 'auto delete rules', max: MAX_RULES }
 /** Regexes of all rules together, for one message. See REGEX_BUDGET in ./autoresponder. */
 const REGEX_BUDGET = 100
 const WARNING_MS = 8000
@@ -28,9 +31,7 @@ export function premiumPattern(raw: unknown, before: string | null | undefined, 
 export async function saveAutoDelete(guild: Guild, id: unknown, raw: unknown, editor: Editor): Promise<void> {
   const input = object(raw)
   const { autoDelete } = await getConfig(guild.id)
-  const now = autoDelete.find((r) => r.id === id)
-  if (id !== null && !now) throw new SettingError('That rule no longer exists.')
-  if (!now && autoDelete.length >= MAX_RULES) throw new SettingError(`A server can have at most ${MAX_RULES} auto delete rules.`)
+  const now = changing(autoDelete, id, KIND)
 
   const next = {
     name: line(input.name, 1, 60, 'The name'),
@@ -44,14 +45,10 @@ export async function saveAutoDelete(guild: Guild, id: unknown, raw: unknown, ed
     warning: input.warning ? parseSpec(input.warning, 'autoDelete') : null,
   }
   if (!next.channelIds.length && !hasFilter(next)) throw new SettingError('Without a filter, this deletes every message. Choose a filter, or the channels where that should happen.')
-  const data = { ...next, channelIds: json(next.channelIds), words: json(next.words), warning: next.warning ? json(next.warning) : Prisma.DbNull }
-  await saved(guild, now ? prisma.autoDeleteRule.update({ where: { id: now.id }, data }) : prisma.autoDeleteRule.create({ data: { guildId: guild.id, ...data } }))
+  await saveItem(guild, prisma.autoDeleteRule, now, { ...stored(next), warning: next.warning ? json(next.warning) : Prisma.DbNull })
 }
 
-export async function deleteAutoDelete(guild: Guild, id: unknown): Promise<void> {
-  if (typeof id !== 'number') throw new SettingError('Unknown rule.')
-  await saved(guild, prisma.autoDeleteRule.deleteMany({ where: { id, guildId: guild.id } }))
-}
+export const deleteAutoDelete = (guild: Guild, id: unknown) => deleteItem(guild, prisma.autoDeleteRule, id, KIND)
 
 const hasFilter = (r: Pick<AutoDeleteRule, 'swears' | 'nonAscii' | 'words' | 'regex'>) => r.swears || r.nonAscii || r.words.length > 0 || !!r.regex
 
@@ -109,7 +106,7 @@ async function warn(message: Message<true>, member: GuildMember, rule: AutoDelet
 }
 
 /** Delete what is due. */
-export async function runPendingDeletes(client: Client): Promise<void> {
+async function runPendingDeletes(client: Client): Promise<void> {
   const rows = await prisma.pendingDelete.findMany({ where: { dueAt: { lte: new Date() } }, take: 200 })
   if (!rows.length) return
   await prisma.pendingDelete.deleteMany({ where: { messageId: { in: rows.map((r) => r.messageId) } } })
@@ -119,3 +116,8 @@ export async function runPendingDeletes(client: Client): Promise<void> {
     if (channel?.isTextBased()) await channel.messages.delete(row.messageId).catch(() => null)
   }
 }
+
+export const autodelete = defineSystem({
+  guard: { message: moderate },
+  timers: [{ name: 'Deleting messages', every: 5 * SECOND, run: runPendingDeletes }],
+})

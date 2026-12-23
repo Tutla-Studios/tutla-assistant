@@ -1,33 +1,16 @@
 import {
-  SlashCommandBuilder,
-  EmbedBuilder,
-  Colors,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  AttachmentBuilder,
-  ComponentType,
-  type ButtonInteraction,
-  type ChatInputCommandInteraction,
+    EmbedBuilder,
+    Colors, ButtonStyle, ComponentType,
+    type ButtonInteraction
 } from 'discord.js'
 import * as cheerio from 'cheerio'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash, named, required } from '@/bot/command'
 import { isPremium } from '@/bot/helpers/checks'
 import { premiumUrl } from '@/lib/site/urls'
 import { CommandError } from '@/bot/helpers/errors'
 import { BROWSER_UA, fetchText } from '@/bot/helpers/http'
 import { audioUrl, videoUrl, youtubeId, ytApi, ytDownloadInfo } from '@/bot/helpers/youtube'
-
-export const scope = CommandScope.All
-export const category = CommandCategory.Info
-export const help = 'Looks up a YouTube video by link, or searches for one. Downloads are available too.'
-export const example = '/youtube'
-
-export const data = new SlashCommandBuilder()
-  .setName('youtube')
-  .setDescription('Get/download a YouTube video')
-  .addStringOption((o) => o.setName('query_or_url').setDescription('Video URL, or a search query').setRequired(true))
-  .addBooleanOption((o) => o.setName('search').setDescription('Search YouTube instead of looking up a URL'))
+import { button, file, hidden, row } from '@/bot/helpers/replies'
 
 /** Discord's default upload limit for bots. Bigger files are sent as a link. */
 const MAX_UPLOAD = 10 * 1024 * 1024
@@ -56,16 +39,16 @@ async function sendDownload(i: ButtonInteraction, streamUrl: string, filename: s
   const head = await fetch(streamUrl, { method: 'HEAD' }).catch(() => null)
   const size = Number(head?.headers.get('content-length') ?? 0)
   if (!head?.ok || size === 0 || size > MAX_UPLOAD) {
-    await i.followUp({ content: `File is too large to upload here, download it directly: <${streamUrl}>`, ephemeral: true })
+    await i.followUp(hidden(`File is too large to upload here, download it directly: <${streamUrl}>`))
     return
   }
   const buf = Buffer.from(await (await fetch(streamUrl)).arrayBuffer())
-  await i.followUp({ files: [new AttachmentBuilder(buf, { name: filename })] })
+  await i.followUp({ files: [file(buf, filename)] })
 }
 
 async function handleButton(i: ButtonInteraction, id: string) {
   if (i.customId === 'yt_channel') {
-    await i.reply({ content: 'Getting channels...', ephemeral: true })
+    await i.reply(hidden('Getting channels...'))
     const info = await ytDownloadInfo(id)
     if (!info.channelId) throw new CommandError('Channel not found.')
     const { meta } = await ytApi('channel/home', { id: info.channelId })
@@ -84,59 +67,68 @@ async function handleButton(i: ButtonInteraction, id: string) {
   }
 
   if (!(await isPremium(i.user.id))) {
-    await i.reply({ content: `Downloading needs [Tutla Premium](<${premiumUrl()}>).`, ephemeral: true })
+    await i.reply(hidden(`Downloading needs [Tutla Premium](<${premiumUrl()}>).`))
     return
   }
-  await i.reply({ content: 'Downloading...', ephemeral: true })
+  await i.reply(hidden('Downloading...'))
   if (i.customId === 'yt_download') await sendDownload(i, await videoUrl(id), 'video.mp4')
   else await sendDownload(i, await audioUrl(id), 'audio.m4a')
 }
 
-export async function execute(ctx: ChatInputCommandInteraction) {
-  const q = ctx.options.getString('query_or_url', true)
+export default defineCommand({
+  category: 'Info',
+  help: 'Looks up a YouTube video by link, or searches for one. Downloads are available too.',
+  example: '/youtube',
+  data: slash('youtube', 'Get/download a YouTube video')
+    .addStringOption(required('query_or_url', 'Video URL, or a search query'))
+    .addBooleanOption(named('search', 'Search YouTube instead of looking up a URL')),
 
-  if (ctx.options.getBoolean('search')) {
-    await ctx.reply({ content: 'Searching 🔎...', ephemeral: true })
-    const e = await ytApi('search', { query: q })
-    const embed = new EmbedBuilder().setTitle(`"${q}" Videos`.slice(0, 256)).setColor(Colors.Red)
-    for (const v of (e.data ?? []).filter((v: any) => v.videoId).slice(0, 25)) {
-      embed.addFields({
-        name: `${v.title} by ${v.channelTitle ?? 'Anonymous'}`.slice(0, 256),
-        value: `https://youtube.com/watch?v=${v.videoId}`,
-      })
+  async execute(ctx) {
+    const q = ctx.options.getString('query_or_url', true)
+
+    if (ctx.options.getBoolean('search')) {
+      await ctx.reply(hidden('Searching 🔎...'))
+      const e = await ytApi('search', { query: q })
+      const embed = new EmbedBuilder().setTitle(`"${q}" Videos`.slice(0, 256)).setColor(Colors.Red)
+      for (const v of (e.data ?? []).filter((v: any) => v.videoId).slice(0, 25)) {
+        embed.addFields({
+          name: `${v.title} by ${v.channelTitle ?? 'Anonymous'}`.slice(0, 256),
+          value: `https://youtube.com/watch?v=${v.videoId}`,
+        })
+      }
+      await ctx.followUp({ content: 'Videos found', embeds: [embed] })
+      return
     }
-    await ctx.followUp({ content: 'Videos found', embeds: [embed] })
-    return
-  }
 
-  const id = youtubeId(q)
-  if (!id) {
-    await ctx.reply({ content: "That doesn't look like a YouTube URL. Use `search: True` to search.", ephemeral: true })
-    return
-  }
-
-  await ctx.deferReply()
-  const url = `https://www.youtube.com/watch?v=${id}`
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId('yt_download').setLabel('Download').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('yt_mp3').setLabel('Download MP3').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('yt_channel').setLabel('Channel Info').setStyle(ButtonStyle.Primary),
-  )
-  await ctx.followUp({ content: url, embeds: [await videoEmbed(url)], components: [row] })
-
-  const message = await ctx.fetchReply()
-  const collector = message.createMessageComponentCollector({ componentType: ComponentType.Button, time: 600_000 })
-  collector.on('collect', async (i) => {
-    try {
-      await handleButton(i, id)
-    } catch (err) {
-      const content = err instanceof CommandError ? err.message : 'Something went wrong.'
-      if (!(err instanceof CommandError)) console.error('youtube button error:', err)
-      if (i.replied || i.deferred) await i.followUp({ content, ephemeral: true }).catch(() => null)
-      else await i.reply({ content, ephemeral: true }).catch(() => null)
+    const id = youtubeId(q)
+    if (!id) {
+      await ctx.reply(hidden("That doesn't look like a YouTube URL. Use `search: True` to search."))
+      return
     }
-  })
-  collector.on('end', () => {
-    ctx.editReply({ components: [] }).catch(() => null)
-  })
-}
+
+    await ctx.deferReply()
+    const url = `https://www.youtube.com/watch?v=${id}`
+    const buttons = row(
+      button('yt_download', 'Download'),
+      button('yt_mp3', 'Download MP3'),
+      button('yt_channel', 'Channel Info', ButtonStyle.Primary),
+    )
+    await ctx.followUp({ content: url, embeds: [await videoEmbed(url)], components: [buttons] })
+
+    const message = await ctx.fetchReply()
+    const collector = message.createMessageComponentCollector({ componentType: ComponentType.Button, time: 600_000 })
+    collector.on('collect', async (i) => {
+      try {
+        await handleButton(i, id)
+      } catch (err) {
+        const content = err instanceof CommandError ? err.message : 'Something went wrong.'
+        if (!(err instanceof CommandError)) console.error('youtube button error:', err)
+        if (i.replied || i.deferred) await i.followUp(hidden(content)).catch(() => null)
+        else await i.reply(hidden(content)).catch(() => null)
+      }
+    })
+    collector.on('end', () => {
+      ctx.editReply({ components: [] }).catch(() => null)
+    })
+  },
+})

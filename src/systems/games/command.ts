@@ -1,55 +1,21 @@
 import {
-  SlashCommandBuilder,
-  EmbedBuilder,
-  Colors,
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ComponentType,
-  type ChatInputCommandInteraction,
+    EmbedBuilder,
+    Colors, ButtonStyle,
+    ComponentType,
+    type ChatInputCommandInteraction
 } from 'discord.js'
-import { CommandCategory, CommandScope, type CommandMeta } from '@/bot/command-types'
+import { defineCommand, slash, required, subcommand } from '@/bot/command'
 import { ai } from '@/bot/helpers/ai'
 import { addCoins } from '@/systems/economy/wallet'
 import { fetchJson } from '@/bot/helpers/http'
 import { pick } from '@/bot/helpers/random'
 import { clip, decodeHtml } from '@/bot/helpers/text'
-
-export const scope = CommandScope.All
-export const category = CommandCategory.Games
-export const account = true
-export const subcommands: Record<string, CommandMeta> = {
-  tictactoe: { help: 'Plays tic-tac-toe against the bot, one move per command. Win 100 coins.' },
-  connect4: { help: 'Plays connect 4 against the bot, one move per command. Win 100 coins.' },
-  trivia: { help: 'Asks a trivia question. You have 15 seconds: win 100 coins if right, lose 100 if wrong.', example: '/game trivia' },
-  infiniterps: { help: 'Plays rock paper scissors with any object you can think of, judged by AI.' },
-  infinitecraft: { help: 'Combines any two things into something new, using AI.' },
-}
+import { button, hidden, row } from '@/bot/helpers/replies'
 
 const moveOptions = (rows: number) => (s: import('discord.js').SlashCommandSubcommandBuilder) =>
   s
     .addIntegerOption((o) => o.setName('row').setDescription(`Row (1-${rows})`).setRequired(true).setMinValue(1).setMaxValue(rows))
     .addIntegerOption((o) => o.setName('col').setDescription(`Column (1-${rows})`).setRequired(true).setMinValue(1).setMaxValue(rows))
-
-export const data = new SlashCommandBuilder()
-  .setName('game')
-  .setDescription('Play games')
-  .addSubcommand((s) => moveOptions(3)(s.setName('tictactoe').setDescription('Play a game of tictactoe')))
-  .addSubcommand((s) => moveOptions(10)(s.setName('connect4').setDescription('Play a game of connect4')))
-  .addSubcommand((s) => s.setName('trivia').setDescription('Play a game of trivia'))
-  .addSubcommand((s) =>
-    s
-      .setName('infiniterps')
-      .setDescription('Infinite rock paper scissors')
-      .addStringOption((o) => o.setName('object').setDescription('Your item').setRequired(true)),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName('infinitecraft')
-      .setDescription('InfiniteCraft in Discord!')
-      .addStringOption((o) => o.setName('object_1').setDescription('First item').setRequired(true))
-      .addStringOption((o) => o.setName('object_2').setDescription('Second item').setRequired(true)),
-  )
 
 // ── grid games ────────────────────────────────────────────────────────────────
 
@@ -119,7 +85,7 @@ async function playGrid(ctx: ChatInputCommandInteraction, kind: 'tictactoe' | 'c
   }
 
   if (!game.move(row, col, 'X')) {
-    await ctx.reply({ content: `Invalid move! Try again.\n${game.display()}`, ephemeral: true })
+    await ctx.reply(hidden(`Invalid move! Try again.\n${game.display()}`))
     return
   }
   if (game.winner) {
@@ -162,13 +128,9 @@ async function trivia(ctx: ChatInputCommandInteraction) {
     .setTitle('Trivia Time!')
     .setDescription(`**Question:** ${decodeHtml(r.question)}\n**Category:** ${decodeHtml(r.category)}`)
     .setColor(Colors.Blue)
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    answers.map((a, i) =>
-      new ButtonBuilder().setCustomId(`trivia_${i}`).setLabel(a.slice(0, 80)).setStyle(ButtonStyle.Primary),
-    ),
-  )
+  const choices = row(...answers.map((a, i) => button(`trivia_${i}`, a.slice(0, 80), ButtonStyle.Primary)))
 
-  await ctx.reply({ embeds: [embed], components: [row] })
+  await ctx.reply({ embeds: [embed], components: [choices] })
   const message = await ctx.fetchReply()
   const click = await message
     .awaitMessageComponent({ componentType: ComponentType.Button, filter: (i) => i.user.id === ctx.user.id, time: 15_000 })
@@ -211,17 +173,42 @@ async function infiniteCraft(ctx: ChatInputCommandInteraction) {
   await ctx.followUp(clip(`Your table (\`${a}\` + \`${b}\`): ${out}`))
 }
 
-export async function execute(ctx: ChatInputCommandInteraction) {
-  switch (ctx.options.getSubcommand()) {
-    case 'tictactoe':
-      return playGrid(ctx, 'tictactoe')
-    case 'connect4':
-      return playGrid(ctx, 'connect4')
-    case 'trivia':
-      return trivia(ctx)
-    case 'infiniterps':
-      return infiniteRps(ctx)
-    case 'infinitecraft':
-      return infiniteCraft(ctx)
-  }
-}
+export default defineCommand({
+  category: 'Games',
+  account: true,
+  subcommands: {
+    tictactoe: { help: 'Plays tic-tac-toe against the bot, one move per command. Win 100 coins.' },
+    connect4: { help: 'Plays connect 4 against the bot, one move per command. Win 100 coins.' },
+    trivia: { help: 'Asks a trivia question. You have 15 seconds: win 100 coins if right, lose 100 if wrong.', example: '/game trivia' },
+    infiniterps: { help: 'Plays rock paper scissors with any object you can think of, judged by AI.' },
+    infinitecraft: { help: 'Combines any two things into something new, using AI.' },
+  },
+  data: slash('game', 'Play games')
+    .addSubcommand((s) => moveOptions(3)(s.setName('tictactoe').setDescription('Play a game of tictactoe')))
+    .addSubcommand((s) => moveOptions(10)(s.setName('connect4').setDescription('Play a game of connect4')))
+    .addSubcommand(subcommand('trivia', 'Play a game of trivia'))
+    .addSubcommand(
+      subcommand('infiniterps', 'Infinite rock paper scissors')
+        .addStringOption(required('object', 'Your item')),
+    )
+    .addSubcommand(
+      subcommand('infinitecraft', 'InfiniteCraft in Discord!')
+        .addStringOption(required('object_1', 'First item'))
+        .addStringOption(required('object_2', 'Second item')),
+    ),
+
+  async execute(ctx) {
+    switch (ctx.options.getSubcommand()) {
+      case 'tictactoe':
+        return playGrid(ctx, 'tictactoe')
+      case 'connect4':
+        return playGrid(ctx, 'connect4')
+      case 'trivia':
+        return trivia(ctx)
+      case 'infiniterps':
+        return infiniteRps(ctx)
+      case 'infinitecraft':
+        return infiniteCraft(ctx)
+    }
+  },
+})

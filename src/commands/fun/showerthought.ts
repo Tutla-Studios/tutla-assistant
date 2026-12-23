@@ -1,15 +1,11 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
 import { pick } from '@/bot/helpers/random'
 import { showerThoughts } from './scraped'
+import { replyWith } from '@/bot/helpers/replies'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Fun
+export default defineCommand({
+  category: 'Fun',
+  data: slash('showerthought', 'Get a random shower thought'),
 
-export const data = new SlashCommandBuilder()
-  .setName('showerthought')
-  .setDescription('Get a random shower thought')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  await ctx.reply(pick(await showerThoughts()))
-}
+  execute: replyWith(async () => pick(await showerThoughts())),
+})

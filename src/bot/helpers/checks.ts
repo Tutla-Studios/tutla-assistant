@@ -1,14 +1,13 @@
 import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  ComponentType,
-  type RepliableInteraction,
+    ButtonStyle,
+    ComponentType,
+    type RepliableInteraction
 } from 'discord.js'
 import { prisma } from '@/lib/database/prisma'
 import { AdminLevel } from '@/lib/account/admin-levels'
 import { AccountUnavailableError, accountForDiscord, type LinkedAccount } from '@/lib/account/account'
-import { permissionLabel, type CommandMeta } from '@/bot/command-types'
+import { permissionLabel, type CommandMeta } from '@/bot/command'
+import { button, hidden, linkButton, row } from '@/bot/helpers/replies'
 import { accountHasPremium } from '@/lib/account/premium'
 import { premiumUrl, siteUrl } from '@/lib/site/urls'
 import { CommandError } from './errors'
@@ -41,13 +40,13 @@ export async function isPremium(userId: string): Promise<boolean> {
 
 /** Ask the user to accept the Terms of Service. Resolves true once accepted. */
 async function promptTerms(interaction: RepliableInteraction): Promise<boolean> {
-  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId('tos_accept').setLabel('Accept').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('tos_decline').setLabel('Decline').setStyle(ButtonStyle.Danger),
+  const choices = row(
+    button('tos_accept', 'Accept', ButtonStyle.Success),
+    button('tos_decline', 'Decline', ButtonStyle.Danger),
   )
   await interaction.reply({
     content: `Do you accept the [Tutla terms and conditions](<${TOS_URL}>)?`,
-    components: [row],
+    components: [choices],
     ephemeral: true,
   })
   const message = await interaction.fetchReply()
@@ -76,11 +75,11 @@ async function promptTerms(interaction: RepliableInteraction): Promise<boolean> 
   return true
 }
 
+const connectButton = (discordId: string) => linkButton('Connect Tutla account', `${siteUrl()}/connect?discord=${discordId}`)
+
 /** A button that opens this website's /connect page. */
 export function buildConnectRow(discordId: string) {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setLabel('Connect Tutla account').setStyle(ButtonStyle.Link).setURL(`${siteUrl()}/connect?discord=${discordId}`),
-  )
+  return row(connectButton(discordId))
 }
 
 /** True if the user has connected a Tutla account. Otherwise asks them to, and returns false. */
@@ -99,13 +98,11 @@ export async function premiumCheck(interaction: RepliableInteraction): Promise<b
   const userId = interaction.user.id
   if (await isPremium(userId)) return true
   const connected = await linkedAccount(userId)
-  const row = connected ? new ActionRowBuilder<ButtonBuilder>() : buildConnectRow(userId)
-  row.addComponents(new ButtonBuilder().setLabel('Get Tutla Premium').setStyle(ButtonStyle.Link).setURL(premiumUrl()))
   await interaction.reply({
     content: connected
       ? '🔮 This command needs **Tutla Premium**.'
       : '🔮 This command needs **Tutla Premium**. If you already have it, connect your Tutla account.',
-    components: [row],
+    components: [row(...(connected ? [] : [connectButton(userId)]), linkButton('Get Tutla Premium', premiumUrl()))],
     ephemeral: true,
   })
   return false
@@ -116,10 +113,7 @@ async function permissionCheck(interaction: RepliableInteraction, meta: CommandM
   if (!meta.permissions?.length) return true
   if (meta.permissions.some((p) => interaction.memberPermissions?.has(p))) return true
   if (meta.staffBypass && (await adminLevel(interaction.user.id)) >= AdminLevel.Admin) return true
-  await interaction.reply({
-    content: `You need this permission to use this command: ${meta.permissions.map(permissionLabel).join(' or ')}.`,
-    ephemeral: true,
-  })
+  await interaction.reply(hidden(`You need this permission to use this command: ${meta.permissions.map(permissionLabel).join(' or ')}.`))
   return false
 }
 
@@ -134,10 +128,7 @@ export async function commandCheck(interaction: RepliableInteraction, meta: Comm
   const user = await prisma.discordUser.findUnique({ where: { id: userId } })
 
   if (user?.banned && (await adminLevel(userId)) < AdminLevel.Admin) {
-    await interaction.reply({
-      content: '**You are banned** from using Tutla Assistance, therefore you cannot use this.',
-      ephemeral: true,
-    })
+    await interaction.reply(hidden('**You are banned** from using Tutla Assistance, therefore you cannot use this.'))
     return false
   }
 

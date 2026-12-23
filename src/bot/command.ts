@@ -1,10 +1,14 @@
-import type {
-  AnySelectMenuInteraction,
-  AutocompleteInteraction,
-  ButtonInteraction,
-  ChatInputCommandInteraction,
-  ModalSubmitInteraction,
-  PermissionsString,
+/** What a command is, and how to make one. */
+import {
+    InteractionContextType,
+    SlashCommandBuilder,
+    SlashCommandSubcommandBuilder,
+    type AnySelectMenuInteraction,
+    type AutocompleteInteraction,
+    type ButtonInteraction,
+    type ChatInputCommandInteraction,
+    type ModalSubmitInteraction,
+    type PermissionsString,
 } from 'discord.js'
 
 export enum CommandScope {
@@ -91,6 +95,65 @@ export interface Command extends CommandMeta {
   /** The same for modals. */
   modal?(interaction: ModalSubmitInteraction): Promise<void>
 }
+
+interface CommandDefinition extends Omit<Command, 'scope' | 'category'> {
+  category: keyof typeof CommandCategory
+  /** Where it can be used. Everywhere, if left out. */
+  scope?: keyof typeof CommandScope
+}
+
+/** Make a command. Export it as the default of its file, and add it to the list in ./commands. */
+export const defineCommand = ({ category, scope = 'All', ...rest }: CommandDefinition): Command => ({
+  ...rest,
+  scope: CommandScope[scope],
+  category: CommandCategory[category],
+})
+
+export const slash = (name: string, description: string) => new SlashCommandBuilder().setName(name).setDescription(description)
+
+/** For commands that only work in servers. */
+export const serverSlash = (name: string, description: string) => slash(name, description).setContexts(InteractionContextType.Guild)
+
+interface Named {
+  setName(name: string): this
+  setDescription(description: string): this
+}
+
+interface Limits {
+  min?: number
+  max?: number
+}
+
+/** A number option. */
+interface Limited {
+  setMinValue(min: number): this
+  setMaxValue(max: number): this
+}
+
+/** An option that may be left out: `.addStringOption(named('text', 'What to say'))`. Numbers can have limits. */
+export function named(name: string, description: string): <T extends Named>(o: T) => T
+export function named(name: string, description: string, limits: Limits): <T extends Named & Limited>(o: T) => T
+export function named(name: string, description: string, { min, max }: Limits = {}) {
+  return <T extends Named & Limited>(o: T): T => {
+    o.setName(name).setDescription(description)
+    if (min !== undefined) o.setMinValue(min)
+    if (max !== undefined) o.setMaxValue(max)
+    return o
+  }
+}
+
+interface Requirable {
+  setRequired(required: boolean): this
+}
+
+/** An option that has to be given. */
+export function required(name: string, description: string): <T extends Named & Requirable>(o: T) => T
+export function required(name: string, description: string, limits: Limits): <T extends Named & Requirable & Limited>(o: T) => T
+export function required(name: string, description: string, limits: Limits = {}) {
+  return <T extends Named & Requirable & Limited>(o: T): T => named(name, description, limits)(o).setRequired(true)
+}
+
+export const subcommand = (name: string, description: string) => new SlashCommandSubcommandBuilder().setName(name).setDescription(description)
 
 /** A command's metadata with the subcommand's own applied on top. */
 export function commandMeta(command: Command, subcommand?: string | null): CommandMeta {

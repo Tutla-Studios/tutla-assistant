@@ -4,21 +4,24 @@
  * dashboard.
  */
 import {
-  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, LabelBuilder, ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
-  type AnySelectMenuInteraction, type ButtonInteraction, type Client, type Guild, type GuildMember, type Message, type MessageActionRowComponentBuilder, type ModalSubmitInteraction,
+    ActionRowBuilder, ButtonStyle, LabelBuilder, ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
+    type AnySelectMenuInteraction, type ButtonInteraction, type Client, type Guild, type GuildMember, type Message, type MessageActionRowComponentBuilder, type ModalSubmitInteraction
 } from 'discord.js'
 import type { FormSubmission } from '@/generated/prisma/client'
 import { SettingError } from '@/systems/settings/builder'
 import { infoEmbed } from '@/bot/helpers/embeds'
 import { CommandError } from '@/bot/helpers/errors'
+import { NO_PINGS, file, row, button } from '@/bot/helpers/replies'
 import { FORM_LIMITS, type FormConfig, type FormQuestion, type SubmissionEntry, type SubmissionStatus } from './types'
 import { prisma } from '@/lib/database/prisma'
 import { getConfig } from '@/systems/shared/config'
-import { giveable, json, knownRoles, line, object, objects, oneOf, postable, saved, strings, whole, type Editor } from '@/systems/shared/input'
+import { giveable, json, knownRoles, line, object, objects, oneOf, postable, strings, whole, type Editor } from '@/systems/shared/input'
 import { buildMessage, parseSpec, serverValues, userValues } from '@/systems/shared/messages'
-import { putPanel, removePanel } from '@/systems/shared/panels'
+import { changing, deletePanel, savePanel, stored, type Kind } from '@/systems/shared/save'
+import { defineSystem, HOUR } from '@/systems/shared/system'
 
 export const MAX_FORMS = 25
+const KIND: Kind = { one: 'form', many: 'forms', max: MAX_FORMS }
 /** Questions in one window. */
 const PER_WINDOW = 5
 const DAY = 86_400_000
@@ -28,8 +31,6 @@ const KEEP_DAYS = 30
 type Answer = { question: string; answer: string }
 type Row = ActionRowBuilder<MessageActionRowComponentBuilder>
 
-const row = (...components: MessageActionRowComponentBuilder[]): Row => new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(components)
-const button = (id: string, label: string, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(`form:${id}`).setLabel(label).setStyle(style)
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 
 // ── setting up ───────────────────────────────────────────────────────────────
@@ -37,9 +38,7 @@ const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0,
 export async function saveForm(guild: Guild, id: unknown, raw: unknown, editor: Editor): Promise<void> {
   const input = object(raw)
   const { forms } = await getConfig(guild.id)
-  const now = forms.find((f) => f.id === id)
-  if (id !== null && !now) throw new SettingError('That form no longer exists.')
-  if (!now && forms.length >= MAX_FORMS) throw new SettingError(`A server can have at most ${MAX_FORMS} forms.`)
+  const now = changing(forms, id, KIND)
 
   const style = oneOf(input.style, ['modal', 'course'], 'Choose a window or a course.')
   const questions = objects(input.questions, FORM_LIMITS.questions, 'questions').map((q, i): FormQuestion => {
@@ -71,27 +70,14 @@ export async function saveForm(guild: Guild, id: unknown, raw: unknown, editor: 
     message: parseSpec(input.message, 'panel'),
     button: line(input.button, 1, 80, 'The text of the button'),
   }
-  const data = {
-    ...next, questions: json(next.questions), roleIds: json(next.roleIds), reviewerRoleIds: json(next.reviewerRoleIds), requiredRoleIds: json(next.requiredRoleIds),
-    acceptMessage: json(next.acceptMessage), rejectMessage: json(next.rejectMessage), message: json(next.message),
-  }
-  const form = now ?? (await prisma.form.create({ data: { guildId: guild.id, ...data } }))
-  try {
-    const open = row(button(`apply:${form.id}`, next.enabled ? next.button : cut(`${next.button} (closed)`, 80), ButtonStyle.Primary).setDisabled(!next.enabled))
-    const message = await putPanel(guild, now, next.channelId, next.message, [open])
-    await saved(guild, prisma.form.update({ where: { id: form.id }, data: { ...data, messageId: message.id } }))
-  } catch (err) {
-    if (!now) await prisma.form.delete({ where: { id: form.id } })
-    throw err
-  }
+  await savePanel(guild, prisma.form, now, stored(next), next.message, (id) => [
+    row(button(`form:apply:${id}`, next.enabled ? next.button : cut(`${next.button} (closed)`, 80), ButtonStyle.Primary).setDisabled(!next.enabled)),
+  ])
 }
 
 /** Also deletes everything people filled in. */
 export async function deleteForm(guild: Guild, id: unknown): Promise<void> {
-  const now = (await getConfig(guild.id)).forms.find((f) => f.id === id)
-  if (!now) throw new SettingError('That form no longer exists.')
-  await saved(guild, prisma.form.deleteMany({ where: { id: now.id, guildId: guild.id } }))
-  await removePanel(guild, now)
+  await deletePanel(guild, prisma.form, (await getConfig(guild.id)).forms, id, KIND)
 }
 
 // ── filling one in ───────────────────────────────────────────────────────────
@@ -167,7 +153,7 @@ async function onWindow(i: ModalSubmitInteraction, formId: number, page: number)
   if (page + 1 < windows(form)) {
     const data = { course: false, step: page + 1, answers: json(answers) }
     await prisma.formSession.upsert({ where: key(i.user.id, formId), update: data, create: { userId: i.user.id, formId, ...data } })
-    await i.editReply({ content: `Part ${page + 1} of ${windows(form)} is done.`, components: [row(button(`next:${formId}:${page + 1}`, 'Continue', ButtonStyle.Primary))] })
+    await i.editReply({ content: `Part ${page + 1} of ${windows(form)} is done.`, components: [row(button(`form:next:${formId}:${page + 1}`, 'Continue', ButtonStyle.Primary))] })
     return
   }
   await prisma.formSession.deleteMany({ where: { userId: i.user.id, formId } })
@@ -184,14 +170,14 @@ const courseOf = (userId: string) => prisma.formSession.findFirst({ where: { use
 async function startCourse(i: ButtonInteraction, { guild, form }: Applicant) {
   const other = await courseOf(i.user.id)
   if (other && other.formId !== form.id) {
-    await i.editReply({ content: `You're still filling in **${other.form.name}** in your direct messages. Finish that first, or cancel it.`, components: [row(button(`cancel:${other.formId}`, 'Cancel it', ButtonStyle.Danger))] })
+    await i.editReply({ content: `You're still filling in **${other.form.name}** in your direct messages. Finish that first, or cancel it.`, components: [row(button(`form:cancel:${other.formId}`, 'Cancel it', ButtonStyle.Danger))] })
     return
   }
   const count = form.questions.length
   const intro = infoEmbed(form.name).setDescription(
     `This is from **${guild.name}**. I'll ask you ${count} question${count === 1 ? '' : 's'}, one at a time. Answer with a message, and take as long as you need.\n\nNothing is sent until you have looked it over.`,
   )
-  const sent = await i.user.send({ embeds: [intro], components: [row(button(`start:${form.id}`, 'Start', ButtonStyle.Success), button(`cancel:${form.id}`, 'Cancel', ButtonStyle.Danger))] }).catch(() => null)
+  const sent = await i.user.send({ embeds: [intro], components: [row(button(`form:start:${form.id}`, 'Start', ButtonStyle.Success), button(`form:cancel:${form.id}`, 'Cancel', ButtonStyle.Danger))] }).catch(() => null)
   if (!sent) throw new CommandError("I can't send you a direct message. Allow direct messages from this server in its privacy settings, then try again.")
   const data = { course: true, step: -1, answers: json([]) }
   await prisma.formSession.upsert({ where: key(i.user.id, form.id), update: data, create: { userId: i.user.id, formId: form.id, ...data } })
@@ -205,13 +191,13 @@ function courseStep(form: FormConfig, step: number, answers: Answer[]) {
     const text = answers.map((a, n) => `**${n + 1}. ${cut(a.question, 100)}**\n${cut(a.answer, 250) || '*No answer*'}`).join('\n\n')
     return {
       embeds: [infoEmbed('Ready to send?').setDescription(cut(text, 4000)).setFooter({ text: form.name })],
-      components: [row(button(`submit:${form.id}`, 'Send', ButtonStyle.Success), button(`start:${form.id}`, 'Start over'), button(`cancel:${form.id}`, 'Cancel', ButtonStyle.Danger))],
+      components: [row(button(`form:submit:${form.id}`, 'Send', ButtonStyle.Success), button(`form:start:${form.id}`, 'Start over'), button(`form:cancel:${form.id}`, 'Cancel', ButtonStyle.Danger))],
     }
   }
   const hint = q.type === 'choice' ? 'Choose one below.' : `Answer with a message of up to ${(q.type === 'long' ? FORM_LIMITS.long : FORM_LIMITS.short).toLocaleString('en')} characters.`
   const components: Row[] = []
   if (q.type === 'choice') components.push(row(new StringSelectMenuBuilder().setCustomId(`form:choice:${form.id}:${step}`).setPlaceholder('Choose one').addOptions(q.choices.map((c, n) => ({ label: c, value: String(n) })))))
-  components.push(row(...(q.required ? [] : [button(`skip:${form.id}:${step}`, 'Skip')]), button(`cancel:${form.id}`, 'Cancel', ButtonStyle.Danger)))
+  components.push(row(...(q.required ? [] : [button(`form:skip:${form.id}:${step}`, 'Skip')]), button(`form:cancel:${form.id}`, 'Cancel', ButtonStyle.Danger)))
   return { embeds: [infoEmbed(q.label).setDescription(hint).setFooter({ text: `${form.name} · question ${step + 1} of ${form.questions.length}` })], components }
 }
 
@@ -226,7 +212,7 @@ async function answer(userId: string, form: FormConfig, step: number, text: stri
 }
 
 /** A direct message may be the answer to a question. */
-export async function onDirectMessage(message: Message): Promise<void> {
+async function onDirectMessage(message: Message): Promise<void> {
   const session = await courseOf(message.author.id)
   if (!session || session.step < 0) return
   const say = async (content: string) => void (await message.reply({ content, allowedMentions: { repliedUser: false } }))
@@ -287,7 +273,7 @@ async function onCourseComponent(i: ButtonInteraction | AnySelectMenuInteraction
   const next = text === null ? null : await answer(i.user.id, form, step, text)
   await i.editReply({ components: [] })
   if (!next) throw new CommandError('That question was already answered, or the form was changed.')
-  if (text) await i.followUp({ content: `You chose: ${text}`, allowedMentions: { parse: [] } })
+  if (text) await i.followUp({ content: `You chose: ${text}`, allowedMentions: NO_PINGS })
   await i.followUp(next)
 }
 
@@ -314,10 +300,10 @@ function submissionMessage(s: FormSubmission, formName: string) {
   if (status !== 'done') embed.addFields({ name: 'Status', value: LOOK[status].label + (s.reviewerName ? ` by ${s.reviewerName}` : ''), inline: true })
   if (s.reason) embed.addFields({ name: 'Reason', value: cut(s.reason, 1024) })
   const components = status === 'open'
-    ? [row(button(`accept:${s.id}`, 'Accept', ButtonStyle.Success), button(`reject:${s.id}`, 'Reject', ButtonStyle.Danger), button(`why:accept:${s.id}`, 'Accept with reason'), button(`why:reject:${s.id}`, 'Reject with reason'))]
+    ? [row(button(`form:accept:${s.id}`, 'Accept', ButtonStyle.Success), button(`form:reject:${s.id}`, 'Reject', ButtonStyle.Danger), button(`form:why:accept:${s.id}`, 'Accept with reason'), button(`form:why:reject:${s.id}`, 'Reject with reason'))]
     : []
   const full = answers.map((a, n) => `${n + 1}. ${a.question}\n${a.answer || '(no answer)'}`).join('\n\n')
-  return { embeds: [embed], components, files: text.length > 4000 ? [new AttachmentBuilder(Buffer.from(full), { name: 'answers.txt' })] : [] }
+  return { embeds: [embed], components, files: text.length > 4000 ? [file(Buffer.from(full), 'answers.txt')] : [] }
 }
 
 async function submit({ guild, member, form }: Applicant, answers: Answer[]): Promise<void> {
@@ -390,7 +376,7 @@ export async function listSubmissions(guild: Guild): Promise<SubmissionEntry[]> 
 }
 
 /** Forget submissions from over a month ago, and forms people stopped filling in. */
-export async function cleanForms(): Promise<void> {
+async function cleanForms(): Promise<void> {
   await prisma.formSubmission.deleteMany({ where: { handledAt: { lt: new Date(Date.now() - KEEP_DAYS * DAY) } } })
   await prisma.formSession.deleteMany({ where: { updatedAt: { lt: new Date(Date.now() - DAY) } } })
 }
@@ -413,7 +399,7 @@ async function review(i: ButtonInteraction | ModalSubmitInteraction, action: str
   await i.editReply([accept ? 'Accepted.' : 'Rejected.', ...problems].join(' '))
 }
 
-export async function onFormComponent(i: ButtonInteraction | AnySelectMenuInteraction | ModalSubmitInteraction): Promise<void> {
+async function onFormComponent(i: ButtonInteraction | AnySelectMenuInteraction | ModalSubmitInteraction): Promise<void> {
   const [, action, a, b] = i.customId.split(':')
   switch (action) {
     case 'apply': {
@@ -447,4 +433,9 @@ export async function onFormComponent(i: ButtonInteraction | AnySelectMenuIntera
   }
 }
 
-export const isDirectMessage = (message: Message) => message.channel.type === ChannelType.DM
+
+export const forms = defineSystem({
+  onDirectMessage,
+  timers: [{ name: 'Cleaning up forms', every: HOUR, run: cleanForms, atStart: true }],
+  components: { form: onFormComponent },
+})

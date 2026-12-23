@@ -1,16 +1,12 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js'
-import { CommandCategory, CommandScope } from '@/bot/command-types'
+import { defineCommand, slash } from '@/bot/command'
 import { pick } from '@/bot/helpers/random'
 import { NPC_PHRASES } from './data'
+import { replyWith } from '@/bot/helpers/replies'
 
-export const scope = CommandScope.All
-export const category = CommandCategory.Fun
-export const help = 'Posts a random comeback for people acting like NPCs.'
+export default defineCommand({
+  category: 'Fun',
+  help: 'Posts a random comeback for people acting like NPCs.',
+  data: slash('antinpc', 'Deal with NPCs'),
 
-export const data = new SlashCommandBuilder()
-  .setName('antinpc')
-  .setDescription('Deal with NPCs')
-
-export async function execute(ctx: ChatInputCommandInteraction) {
-  await ctx.reply(pick(NPC_PHRASES))
-}
+  execute: replyWith(() => pick(NPC_PHRASES)),
+})
