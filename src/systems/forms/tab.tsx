@@ -6,10 +6,11 @@ import { FORM_LIMITS, type FormConfig, type FormQuestion, type SubmissionEntry, 
 import { embedMessage } from '@/lib/messages/message-spec'
 import { decideSubmission, removeForm, updateForm } from './actions'
 import { Items } from '@/website/dashboard/items'
-import { type FeatureProps, Intro } from '@/website/dashboard/tab'
-import { FromSaved, labelOf, OffBadge, Rows, SaveRow, useDraft } from '@/website/dashboard/fields'
+import { type FeatureProps, type FormProps, Intro } from '@/website/dashboard/tab'
+import { OffBadge, Rows, SaveRow, PanelMessage, plural, channelName, Entry, when, DiscordLink } from '@/website/dashboard/fields'
 import { MessageEditor } from '@/website/dashboard/message-editor'
 import { columns, Pick, PickMany, row, stack, Status, text, title, useAction } from '@/website/dashboard/ui'
+import { useItemForm } from '@/website/dashboard/form'
 
 const blank = (): FormQuestion => ({ label: '', type: 'short', required: true, choices: [] })
 
@@ -21,8 +22,8 @@ const NEW_FORM: FormConfig = {
 }
 
 /** One choice on each line. Keeps what was typed, so an empty line doesn't disappear while typing. */
-function Choices({ values, onChange, disabled }: { values: string[]; onChange: (values: string[]) => void; disabled: boolean }) {
-  const [typed, setTyped] = useState(values.join('\n'))
+function Choices({ value, onChange, disabled }: { value: string[]; onChange: (value: string[]) => void; disabled: boolean }) {
+  const [typed, setTyped] = useState(value.join('\n'))
   return (
     <Textarea label="Choices" hint="One on each line." rows={3} value={typed} disabled={disabled} onChange={(e) => {
       setTyped(e.target.value)
@@ -31,60 +32,57 @@ function Choices({ values, onChange, disabled }: { values: string[]; onChange: (
   )
 }
 
-function FormEditor({ item, close, serverId, channels, roles, allRoles, embeds, values, admin }: FeatureProps & { item: FormConfig | null; close: () => void }) {
-  const { pending, result, run, clear } = useAction()
-  const [value, set] = useDraft(item ?? NEW_FORM, clear)
+function FormEditor(props: FormProps<FormConfig>) {
+  const { item, channels, roles, allRoles, embeds, values, admin } = props
+  const form = useItemForm(props, NEW_FORM, updateForm)
+  const { value } = form
   const modal = value.style === 'modal'
   const sample = { ...values, 'form.name': value.name || 'Staff application' }
   return (
     <div style={stack}>
       <div style={columns()}>
-        <Input label="Name" placeholder="Staff application" value={value.name} maxLength={60} disabled={pending} onChange={(e) => set({ name: e.target.value })} />
+        <Input label="Name" placeholder="Staff application" {...form.text('name')} maxLength={60} />
         <Select
           label="Members fill it in"
           hint={modal ? 'Five questions at a time.' : 'They need to allow direct messages.'}
-          value={value.style}
-          disabled={pending}
+          {...form.choose('style')}
           options={[{ value: 'modal', label: 'In a window in Discord' }, { value: 'course', label: 'As a course: one question at a time, in direct messages' }]}
-          onChange={(e) => set({ style: e.target.value as FormConfig['style'] })}
         />
-        <Pick label="Send answers to" value={value.submissionChannelId} options={channels} none="Choose a channel" disabled={pending} onChange={(submissionChannelId) => set({ submissionChannelId })} />
-        <PickMany label="Only for these roles" hint="Empty means everyone." values={value.requiredRoleIds} options={allRoles} disabled={pending} onChange={(requiredRoleIds) => set({ requiredRoleIds })} />
-        <Input label="Days before filling it in again" hint="0 for no wait, at most 30." type="number" min={0} max={30} value={value.cooldownDays} disabled={pending} onChange={(e) => set({ cooldownDays: Number(e.target.value) })} />
+        <Pick label="Send answers to" {...form.bind('submissionChannelId')} options={channels} none="Choose a channel" />
+        <PickMany label="Only for these roles" hint="Empty means everyone." {...form.bind('requiredRoleIds')} options={allRoles} />
+        <Input label="Days before filling it in again" hint="0 for no wait, at most 30." type="number" min={0} max={30} {...form.number('cooldownDays')} />
       </div>
 
-      <Rows title="Questions" values={value.questions} blank={blank} add="Add question" max={FORM_LIMITS.questions} disabled={pending} onChange={(questions) => set({ questions })}>
-        {(q, change) => (
+      <Rows title="Questions" {...form.bind('questions')} blank={blank} add="Add question" max={FORM_LIMITS.questions}>
+        {(q, fields) => (
           <>
             <div style={columns(200)}>
-              <Input label="Question" value={q.label} maxLength={modal ? 100 : FORM_LIMITS.label} disabled={pending} onChange={(e) => change({ label: e.target.value })} />
+              <Input label="Question" {...fields.text('label')} maxLength={modal ? 100 : FORM_LIMITS.label} />
               <Select
                 label="Answer"
-                value={q.type}
-                disabled={pending}
+                {...fields.choose('type')}
                 options={[{ value: 'short', label: 'A line of text' }, { value: 'long', label: 'Longer text' }, { value: 'choice', label: 'One of several choices' }]}
-                onChange={(e) => change({ type: e.target.value as FormQuestion['type'] })}
               />
             </div>
-            {q.type === 'choice' && <Choices values={q.choices} disabled={pending} onChange={(choices) => change({ choices })} />}
-            <Checkbox label="Has to be answered" checked={q.required} disabled={pending} onChange={(e) => change({ required: e.target.checked })} />
+            {q.type === 'choice' && <Choices {...fields.bind('choices')} />}
+            <Checkbox label="Has to be answered" {...fields.check('required')} />
           </>
         )}
       </Rows>
 
-      <Checkbox label="This is an application" hint="Answers can be accepted or rejected, in Discord or here under Submissions. The member gets a direct message about it." checked={value.application} disabled={pending} onChange={(e) => set({ application: e.target.checked })} />
+      <Checkbox label="This is an application" hint="Answers can be accepted or rejected, in Discord or here under Submissions. The member gets a direct message about it." {...form.check('application')} />
       {value.application && (
         <>
           <div style={columns()}>
-            <PickMany label="Roles for accepted members" hint={admin ? "Only roles below Tutla Assistant's own." : "Only someone who manages the Discord server can add roles that moderate."} values={value.roleIds} options={roles} disabled={pending} onChange={(roleIds) => set({ roleIds })} />
-            <PickMany label="Roles that can accept and reject" hint="People who manage the server, and its team on this website, always can." values={value.reviewerRoleIds} options={allRoles} disabled={pending} onChange={(reviewerRoleIds) => set({ reviewerRoleIds })} />
+            <PickMany label="Roles for accepted members" hint={admin ? "Only roles below Tutla Assistant's own." : "Only someone who manages the Discord server can add roles that moderate."} {...form.bind('roleIds')} options={roles} />
+            <PickMany label="Roles that can accept and reject" hint="People who manage the server, and its team on this website, always can." {...form.bind('reviewerRoleIds')} options={allRoles} />
           </div>
-          <Checkbox label="Mention those roles for a new application" checked={value.pingReviewers} disabled={pending} onChange={(e) => set({ pingReviewers: e.target.checked })} />
+          <Checkbox label="Mention those roles for a new application" {...form.check('pingReviewers')} />
           <details>
             <summary style={{ ...text, cursor: 'pointer', color: 'var(--text-gold)' }}>Messages about being accepted or rejected</summary>
             <div style={{ ...stack, marginTop: 12 }}>
-              <MessageEditor label="Accepted" context="formResult" values={sample} value={value.acceptMessage} disabled={pending} onChange={(acceptMessage) => set({ acceptMessage })} />
-              <MessageEditor label="Rejected" context="formResult" values={sample} value={value.rejectMessage} disabled={pending} onChange={(rejectMessage) => set({ rejectMessage })} />
+              <MessageEditor label="Accepted" context="formResult" values={sample} {...form.bind('acceptMessage')} />
+              <MessageEditor label="Rejected" context="formResult" values={sample} {...form.bind('rejectMessage')} />
             </div>
           </details>
         </>
@@ -92,13 +90,12 @@ function FormEditor({ item, close, serverId, channels, roles, allRoles, embeds, 
 
       <h4 style={title}>The message that opens it</h4>
       <div style={columns()}>
-        <Pick label="Channel" value={value.channelId ?? ''} options={channels} none="Choose a channel" disabled={pending} onChange={(channelId) => set({ channelId })} />
-        <Input label="Text on the button" value={value.button} maxLength={80} disabled={pending} onChange={(e) => set({ button: e.target.value })} />
+        <Pick label="Channel" {...form.bind('channelId')} value={value.channelId ?? ''} options={channels} none="Choose a channel" />
+        <Input label="Text on the button" {...form.text('button')} maxLength={80} />
       </div>
-      <FromSaved embeds={embeds} disabled={pending} onPick={(message) => set({ message })} />
-      <MessageEditor context="panel" values={values} value={value.message} disabled={pending} onChange={(message) => set({ message })} />
-      <Checkbox label="Open" hint="When it isn't, the button stays but can't be pressed." checked={value.enabled} disabled={pending} onChange={(e) => set({ enabled: e.target.checked })} />
-      <SaveRow label={item ? 'Save and update the message' : 'Make form'} pending={pending} result={result} save={() => run(() => updateForm(serverId, item?.id ?? null, value), item ? undefined : close)} onCancel={item ? undefined : close} />
+      <PanelMessage embeds={embeds} values={values} {...form.bind('message')} />
+      <Checkbox label="Open" hint="When it isn't, the button stays but can't be pressed." {...form.check('enabled')} />
+      <SaveRow label={item ? 'Save and update the message' : 'Make form'} form={form} />
     </div>
   )
 }
@@ -108,13 +105,14 @@ export function Forms(props: FeatureProps) {
     <div style={stack}>
       <Intro>Ask members questions, and get the answers in a channel. Turn a form into an application to accept or reject people, and give them a role. Deleting a form also deletes its submissions.</Intro>
       <Items
+        of={props}
         items={props.config.forms}
         name={(f) => <>{f.name} {f.application && <Badge variant="outline">Application</Badge>} <OffBadge on={f.enabled} /></>}
-        describe={(f) => `${f.questions.length} ${f.questions.length === 1 ? 'question' : 'questions'}, ${f.style === 'modal' ? 'in a window' : 'as a course'}. Answers go to ${labelOf(props.channels, f.submissionChannelId, 'a deleted channel')}`}
-        form={(item, close) => <FormEditor {...props} item={item} close={close} />}
+        describe={(f) => `${plural(f.questions.length, 'question')}, ${f.style === 'modal' ? 'in a window' : 'as a course'}. Answers go to ${channelName(props.channels, f.submissionChannelId)}`}
+        Form={FormEditor}
         add="New form"
         empty="There are no forms yet."
-        remove={(id) => removeForm(props.serverId, id)}
+        remove={removeForm}
       />
     </div>
   )
@@ -129,8 +127,6 @@ const LOOK: Record<SubmissionStatus, { label: string; tone?: 'success' | 'error'
   done: { label: 'Filled in' },
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
-
 function Submission({ entry, serverId, own }: { entry: SubmissionEntry; serverId: string; own: boolean }) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
@@ -141,10 +137,7 @@ function Submission({ entry, serverId, own }: { entry: SubmissionEntry; serverId
     <Panel style={stack}>
       <div style={row}>
         <Avatar name={entry.username} src={entry.avatarUrl} size={36} />
-        <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ ...title, fontSize: '0.86rem', overflowWrap: 'anywhere' }}>{entry.username}</div>
-          <div style={{ ...text, fontSize: '0.74rem', overflowWrap: 'anywhere' }}>{entry.form} · {when(entry.createdAt)} UTC</div>
-        </div>
+        <Entry name={entry.username} minWidth={160}>{entry.form} · {when(entry.createdAt)}</Entry>
         <Badge variant="outline" tone={look.tone}>{look.label}</Badge>
         <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Read'}</Button>
       </div>
@@ -159,7 +152,7 @@ function Submission({ entry, serverId, own }: { entry: SubmissionEntry; serverId
             ))}
           </dl>
           {entry.reviewerName && <p style={{ ...text, overflowWrap: 'anywhere' }}>{look.label} by {entry.reviewerName}{entry.reason && `: ${entry.reason}`}</p>}
-          {entry.url && <p style={text}><a href={entry.url} target="_blank" rel="noreferrer" style={{ color: 'var(--text-gold)' }}>Open in Discord</a></p>}
+          {entry.url && <p style={text}><DiscordLink url={entry.url} /></p>}
           {entry.status === 'open' && own && <p style={text}>This is your own application, so someone else has to decide about it.</p>}
           {entry.status === 'open' && !own && (
             <>

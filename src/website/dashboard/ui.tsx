@@ -12,6 +12,8 @@ export interface Option {
 export const text: CSSProperties = { color: 'var(--text-body)', fontSize: '0.8rem', lineHeight: 1.7, margin: 0 }
 export const title: CSSProperties = { margin: 0, fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-strong)' }
 export const row: CSSProperties = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12 }
+/** Checkboxes next to each other. */
+export const checks: CSSProperties = { ...row, gap: 24 }
 export const stack: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 14 }
 export const columns = (min = 220): CSSProperties => ({ display: 'grid', gap: 14, alignItems: 'start', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${min}px), 1fr))` })
 export const fieldLabel: CSSProperties = { fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.18em', color: 'var(--text-muted)' }
@@ -62,11 +64,11 @@ export function Pick({ label, value, options, onChange, disabled, none = 'Not se
 }
 
 /** Choose any number of channels or roles. */
-export function PickMany({ label, values, options, onChange, disabled, hint }: {
+export function PickMany({ label, value: values, options, onChange, disabled, hint }: {
   label: string
-  values: string[]
+  value: string[]
   options: Option[]
-  onChange: (values: string[]) => void
+  onChange: (value: string[]) => void
   disabled?: boolean
   hint?: string
 }) {

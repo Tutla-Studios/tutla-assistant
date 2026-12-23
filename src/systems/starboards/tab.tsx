@@ -1,24 +1,20 @@
 'use client'
 
-import { Badge, Button, Checkbox, Input, Select, Textarea } from '@tutla/design'
-import { useState } from 'react'
+import { Checkbox, Input, Select, Textarea } from '@tutla/design'
 import { render, sampleValues, templateError } from '@/lib/messages/template'
 import { Items } from '@/website/dashboard/items'
 import { MessageEditor, WithVariables } from '@/website/dashboard/message-editor'
-import { type FeatureProps, Intro } from '@/website/dashboard/tab'
-import { columns, Pick, row, stack, Status, text, useAction } from '@/website/dashboard/ui'
+import { type FeatureProps, type FormProps, Intro } from '@/website/dashboard/tab'
+import { columns, Pick, stack, text, checks } from '@/website/dashboard/ui'
 import { removeStarboard, updateStarboard } from './actions'
 import type { StarboardConfig } from './types'
+import { useItemForm } from '@/website/dashboard/form'
+import { SaveRow, OffBadge, channelName } from '@/website/dashboard/fields'
 
-function StarboardForm({ item, close, serverId, channels, emojis, defaults, values }: FeatureProps & { item: StarboardConfig | null; close: () => void }) {
-  const [value, setValue] = useState<StarboardConfig>(
-    item ?? { id: 0, channelId: '', emoji: '⭐', emojiKey: '', threshold: 3, mode: 'board', size: 3, message: defaults.starboards.board, entry: defaults.entry, selfStar: false, enabled: true, messageId: null },
-  )
-  const { pending, result, run, clear } = useAction()
-  const set = (change: Partial<StarboardConfig>) => {
-    clear()
-    setValue({ ...value, ...change })
-  }
+function StarboardForm(props: FormProps<StarboardConfig>) {
+  const { item, channels, emojis, defaults, values } = props
+  const form = useItemForm<StarboardConfig>(props, { id: 0, channelId: '', emoji: '⭐', emojiKey: '', threshold: 3, mode: 'board', size: 3, message: defaults.starboards.board, entry: defaults.entry, selfStar: false, enabled: true, messageId: null }, updateStarboard)
+  const { value, set, pending } = form
   const board = value.mode === 'board'
   const star = { ...values, emoji: emojis.find((e) => e.value === value.emoji)?.label ?? value.emoji, threshold: String(value.threshold || 1) }
   const entries = Array.from({ length: Math.min(Math.max(value.size || 1, 1), 10) }, (_, i) =>
@@ -39,16 +35,16 @@ function StarboardForm({ item, close, serverId, channels, emojis, defaults, valu
             set({ mode, message: item?.mode === mode ? item.message : defaults.starboards[mode] })
           }}
         />
-        <Pick label="Channel" value={value.channelId} options={channels} disabled={pending} none="Choose a channel" onChange={(channelId) => set({ channelId })} />
-        <Input label="Reaction" value={value.emoji} disabled={pending} onChange={(e) => set({ emoji: e.target.value })} />
+        <Pick label="Channel" {...form.bind('channelId')} options={channels} none="Choose a channel" />
+        <Input label="Reaction" {...form.text('emoji')} />
         {emojis.length > 0 && <Pick label="Or one of the server's emojis" value={emojis.some((e) => e.value === value.emoji) ? value.emoji : ''} options={emojis} disabled={pending} none="Standard emoji" onChange={(emoji) => set({ emoji: emoji || '⭐' })} />}
-        <Input label="Reactions needed" type="number" min={1} max={1000} value={value.threshold || ''} disabled={pending} onChange={(e) => set({ threshold: Number(e.target.value) })} />
-        {board && <Input label="Messages on the board" type="number" min={1} max={10} value={value.size || ''} disabled={pending} onChange={(e) => set({ size: Number(e.target.value) })} />}
+        <Input label="Reactions needed" type="number" min={1} max={1000} {...form.number('threshold')} value={value.threshold || ''} />
+        {board && <Input label="Messages on the board" type="number" min={1} max={10} {...form.number('size')} value={value.size || ''} />}
       </div>
       {item && (item.emoji !== value.emoji || item.mode !== value.mode) && <p style={{ ...text, color: 'var(--state-warning-text)' }}>Changing the reaction or the type starts this starboard over.</p>}
-      <div style={{ ...row, gap: 24 }}>
-        <Checkbox label="On" checked={value.enabled} disabled={pending} onChange={(e) => set({ enabled: e.target.checked })} />
-        <Checkbox label="Count the author's own reaction" checked={value.selfStar} disabled={pending} onChange={(e) => set({ selfStar: e.target.checked })} />
+      <div style={checks}>
+        <Checkbox label="On" {...form.check('enabled')} />
+        <Checkbox label="Count the author's own reaction" {...form.check('selfStar')} />
       </div>
       {board && (
         <WithVariables context="starEntry">
@@ -56,11 +52,9 @@ function StarboardForm({ item, close, serverId, channels, emojis, defaults, valu
             label="Each message on the board"
             rows={3}
             maxLength={1000}
-            value={value.entry}
-            disabled={pending}
+            {...form.text('entry')}
             state={wrongEntry ? 'error' : 'default'}
             hint={wrongEntry ?? 'Goes where ${entries} is in the message below.'}
-            onChange={(e) => set({ entry: e.target.value })}
           />
         </WithVariables>
       )}
@@ -68,21 +62,14 @@ function StarboardForm({ item, close, serverId, channels, emojis, defaults, valu
         key={value.mode}
         context={board ? 'starBoard' : 'starLog'}
         values={{ ...star, ...(board ? { entries } : {}) }}
-        value={value.message}
-        disabled={pending}
-        onChange={(message) => set({ message })}
+        {...form.bind('message')}
       />
-      <div style={row}>
-        <Button size="sm" disabled={pending} onClick={() => run(() => updateStarboard(serverId, item?.id ?? null, value), item ? undefined : close)}>{pending ? 'Saving…' : item ? 'Save starboard' : 'Make starboard'}</Button>
-        {!item && <Button size="sm" variant="ghost" disabled={pending} onClick={close}>Cancel</Button>}
-        <Status result={result} />
-      </div>
+      <SaveRow label={item ? 'Save starboard' : 'Make starboard'} form={form} />
     </div>
   )
 }
 
 export function Starboards(props: FeatureProps) {
-  const channel = (id: string) => props.channels.find((c) => c.value === id)?.label ?? 'a deleted channel'
   const emoji = (e: string) => props.emojis.find((x) => x.value === e)?.label ?? e
   return (
     <div style={stack}>
@@ -91,13 +78,14 @@ export function Starboards(props: FeatureProps) {
         every message that gets enough.
       </Intro>
       <Items
+        of={props}
         items={props.config.starboards}
-        name={(s) => <>{emoji(s.emoji)} {s.mode === 'board' ? `Top ${s.size}` : 'Log'} {!s.enabled && <Badge variant="outline">Off</Badge>}</>}
-        describe={(s) => `${s.threshold} or more reactions, in ${channel(s.channelId)}`}
-        form={(item, close) => <StarboardForm {...props} item={item} close={close} />}
+        name={(s) => <>{emoji(s.emoji)} {s.mode === 'board' ? `Top ${s.size}` : 'Log'} <OffBadge on={s.enabled} /></>}
+        describe={(s) => `${s.threshold} or more reactions, in ${channelName(props.channels, s.channelId)}`}
+        Form={StarboardForm}
         add="New starboard"
         empty="There are no starboards yet."
-        remove={(id) => removeStarboard(props.serverId, id)}
+        remove={removeStarboard}
       />
     </div>
   )

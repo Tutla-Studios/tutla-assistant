@@ -1,46 +1,39 @@
 'use client'
 
 import { Button, EmptyState, Panel } from '@tutla/design'
-import { type ReactNode, useState } from 'react'
-import { removeStarboard } from '@/systems/starboards/actions'
-import { row, stack, Status, text, title, useAction } from './ui'
+import { type ComponentType, type ReactNode, useState } from 'react'
+import type { ActionResult } from './change'
+import { Entry, SureButton } from './fields'
+import type { FeatureProps, FormProps } from './tab'
+import { row, stack, Status, useAction } from './ui'
 
-export function Items<T extends { id: number }>({ items, name, describe, form, add, empty, remove }: {
+/** A list of what a server has made with one feature, to add to, edit and delete. */
+export function Items<T extends { id: number }>({ of, items, name, describe, Form, add, empty, remove }: {
+  /** The props of the tab, for the form. */
+  of: FeatureProps
   items: T[]
   name: (item: T) => ReactNode
   describe: (item: T) => ReactNode
-  form: (item: T | null, close: () => void) => ReactNode
+  Form: ComponentType<FormProps<T>>
   add: string
   empty: string
-  remove: (id: number) => ReturnType<typeof removeStarboard>
+  remove: (serverId: string, id: number) => Promise<ActionResult>
 }) {
   const [open, setOpen] = useState<number | 'new' | null>(null)
-  const [sure, setSure] = useState<number | null>(null)
   const { pending, result, run } = useAction()
   const close = () => setOpen(null)
   return (
     <>
-      {open === 'new' ? <Panel>{form(null, close)}</Panel> : <div><Button size="sm" onClick={() => setOpen('new')}>{add}</Button></div>}
+      {open === 'new' ? <Panel><Form {...of} item={null} close={close} /></Panel> : <div><Button size="sm" onClick={() => setOpen('new')}>{add}</Button></div>}
       {items.length === 0 && open !== 'new' && <EmptyState>{empty}</EmptyState>}
       {items.map((item) => (
         <Panel key={item.id} style={stack}>
           <div style={row}>
-            <div style={{ flex: 1, minWidth: 180 }}>
-              <div style={{ ...title, fontSize: '0.86rem', overflowWrap: 'anywhere' }}>{name(item)}</div>
-              <div style={{ ...text, fontSize: '0.74rem', overflowWrap: 'anywhere' }}>{describe(item)}</div>
-            </div>
+            <Entry name={name(item)}>{describe(item)}</Entry>
             <Button size="sm" variant="ghost" aria-expanded={open === item.id} onClick={() => setOpen(open === item.id ? null : item.id)}>{open === item.id ? 'Close' : 'Edit'}</Button>
-            <Button
-              size="sm"
-              variant="danger"
-              disabled={pending}
-              onBlur={() => setSure(null)}
-              onClick={() => (sure === item.id ? run(() => remove(item.id)) : setSure(item.id))}
-            >
-              {sure === item.id ? 'Really delete?' : 'Delete'}
-            </Button>
+            <SureButton sure="Really delete?" disabled={pending} onClick={() => run(() => remove(of.serverId, item.id))}>Delete</SureButton>
           </div>
-          {open === item.id && form(item, close)}
+          {open === item.id && <Form {...of} item={item} close={close} />}
         </Panel>
       ))}
       {result && !result.ok && <Status result={result} />}

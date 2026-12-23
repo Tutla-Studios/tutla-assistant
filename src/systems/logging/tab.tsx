@@ -1,26 +1,20 @@
 'use client'
 
 import { Button, Checkbox, Panel, Select } from '@tutla/design'
-import { useState } from 'react'
 import { type FeatureProps, Intro } from '@/website/dashboard/tab'
-import { columns, Pick, PickMany, row, stack, Status, title, useAction } from '@/website/dashboard/ui'
+import { columns, Pick, PickMany, row, stack, title } from '@/website/dashboard/ui'
 import { updateLogging } from './actions'
 import { eventSetting, LOG_EVENTS, LOG_GROUPS } from './events'
 import type { LoggingConfig } from './types'
+import { useForm } from '@/website/dashboard/form'
+import { SaveRow } from '@/website/dashboard/fields'
 
 export function Logging({ serverId, config, channels, allChannels }: FeatureProps) {
-  const [value, setValue] = useState<LoggingConfig>(config.logging)
-  const { pending, result, run, clear } = useAction()
-  const set = (change: Partial<LoggingConfig>) => {
-    clear()
-    setValue({ ...value, ...change })
-  }
+  const form = useForm<LoggingConfig>(config.logging, (value) => updateLogging(serverId, value))
+  const { value, set, pending } = form
   const setEvents = (keys: string[], setting: string) => set({ events: { ...value.events, ...Object.fromEntries(keys.map((k) => [k, setting])) } })
   const save = (
-    <div style={row}>
-      <Button size="sm" disabled={pending} onClick={() => run(() => updateLogging(serverId, value))}>{pending ? 'Saving…' : 'Save logging'}</Button>
-      <Status result={result} />
-    </div>
+    <SaveRow label="Save logging" form={form} />
   )
 
   return (
@@ -31,10 +25,10 @@ export function Logging({ serverId, config, channels, allChannels }: FeatureProp
       </Intro>
       <Panel style={stack}>
         <div style={columns()}>
-          <Pick label="Default log channel" value={value.channelId ?? ''} options={channels} disabled={pending} none="None" onChange={(id) => set({ channelId: id || null })} />
-          <PickMany label="Ignored channels" hint="Messages, threads and voice activity in these aren't logged." values={value.ignoredChannels} options={allChannels} disabled={pending} onChange={(ignoredChannels) => set({ ignoredChannels })} />
+          <Pick label="Default log channel" {...form.pick('channelId')} options={channels} none="None" />
+          <PickMany label="Ignored channels" hint="Messages, threads and voice activity in these aren't logged." {...form.bind('ignoredChannels')} options={allChannels} />
         </div>
-        <Checkbox label="Large avatars" hint="Show the member's avatar as a big image under the entry, instead of in the corner." checked={value.largeAvatars} disabled={pending} onChange={(e) => set({ largeAvatars: e.target.checked })} />
+        <Checkbox label="Large avatars" hint="Show the member's avatar as a big image under the entry, instead of in the corner." {...form.check('largeAvatars')} />
         {save}
       </Panel>
       {LOG_GROUPS.map((group) => {

@@ -5,11 +5,12 @@ import { useState } from 'react'
 import { embedMessage } from '@/lib/messages/message-spec'
 import { Items } from '@/website/dashboard/items'
 import { MessageEditor } from '@/website/dashboard/message-editor'
-import { type FeatureProps, Intro } from '@/website/dashboard/tab'
+import { type FeatureProps, type FormProps, Intro } from '@/website/dashboard/tab'
 import { columns, Pick, row, stack, Status, useAction } from '@/website/dashboard/ui'
 import { postEmbed, removeEmbed, updateEmbed } from './actions'
 
-function EmbedForm({ item, close, serverId, channels, values }: FeatureProps & { item: FeatureProps['embeds'][number] | null; close: () => void }) {
+function EmbedForm(props: FormProps<FeatureProps['embeds'][number]>) {
+  const { serverId, item, close, channels, values } = props
   const [name, setName] = useState(item?.name ?? '')
   const [message, setMessage] = useState(item?.message ?? embedMessage({ title: 'New embed', description: 'Write something here.' }))
   const [channel, setChannel] = useState('')
@@ -59,13 +60,14 @@ export function Embeds(props: FeatureProps) {
     <div style={stack}>
       <Intro>Make a message with an embed, and send it as Tutla Assistant. Saved ones can also be sent in Discord with <code>/embed send</code>.</Intro>
       <Items
+        of={props}
         items={props.embeds}
         name={(e) => e.name}
         describe={(e) => (e.message.embed?.title || e.message.content || e.message.embed?.description || '').slice(0, 100)}
-        form={(item, close) => <EmbedForm {...props} item={item} close={close} />}
+        Form={EmbedForm}
         add="New embed"
         empty="There are no saved embeds yet."
-        remove={(id) => removeEmbed(props.serverId, id)}
+        remove={removeEmbed}
       />
     </div>
   )

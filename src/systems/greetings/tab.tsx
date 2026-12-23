@@ -1,45 +1,39 @@
 'use client'
 
-import { Button, Checkbox, Panel } from '@tutla/design'
-import { useState } from 'react'
+import { Checkbox, Panel } from '@tutla/design'
 import { textMessage } from '@/lib/messages/message-spec'
 import { MessageEditor } from '@/website/dashboard/message-editor'
 import { type FeatureProps, Intro } from '@/website/dashboard/tab'
-import { columns, Pick, row, stack, Status, title, useAction } from '@/website/dashboard/ui'
+import { columns, Pick, stack, title, checks } from '@/website/dashboard/ui'
 import { updateGreeting } from './actions'
 import type { GreetingConfig, GreetingKind } from './types'
+import { useForm } from '@/website/dashboard/form'
+import { SaveRow } from '@/website/dashboard/fields'
 
 function Greeting({ kind, serverId, config, channels, defaults, values }: FeatureProps & { kind: GreetingKind }) {
   const saved = config.greetings[kind]
-  const [value, setValue] = useState<GreetingConfig>(saved ?? { enabled: false, channelId: null, message: defaults.greetings[kind], dm: null, bots: false })
-  const { pending, result, run, clear } = useAction()
-  const set = (change: Partial<GreetingConfig>) => {
-    clear()
-    setValue({ ...value, ...change })
-  }
+  const form = useForm<GreetingConfig>(saved ?? { enabled: false, channelId: null, message: defaults.greetings[kind], dm: null, bots: false }, (value) => updateGreeting(serverId, kind, value))
+  const { value, set, pending } = form
   const welcome = kind === 'welcome'
 
   return (
     <Panel style={stack}>
       <h3 style={title}>{welcome ? 'Welcome' : 'Leave'}</h3>
-      <div style={{ ...row, gap: 24 }}>
-        <Checkbox label="On" checked={value.enabled} disabled={pending} onChange={(e) => set({ enabled: e.target.checked })} />
-        <Checkbox label="Also for bots" checked={value.bots} disabled={pending} onChange={(e) => set({ bots: e.target.checked })} />
+      <div style={checks}>
+        <Checkbox label="On" {...form.check('enabled')} />
+        <Checkbox label="Also for bots" {...form.check('bots')} />
       </div>
       <div style={columns()}>
-        <Pick label="Channel" value={value.channelId ?? ''} options={channels} disabled={pending} none={welcome ? "Don't post a message" : 'Not set'} onChange={(id) => set({ channelId: id || null })} />
+        <Pick label="Channel" {...form.pick('channelId')} options={channels} none={welcome ? "Don't post a message" : 'Not set'} />
       </div>
-      <MessageEditor context={kind} values={values} value={value.message} disabled={pending} onChange={(message) => set({ message })} />
+      <MessageEditor context={kind} values={values} {...form.bind('message')} />
       {welcome && (
         <>
           <Checkbox label="Also send new members a direct message" checked={!!value.dm} disabled={pending} onChange={(e) => set({ dm: e.target.checked ? (saved?.dm ?? textMessage('Welcome to **${server.name}**, ${user.name}!')) : null })} />
-          {value.dm && <MessageEditor label="Direct message" context={kind} values={values} value={value.dm} disabled={pending} onChange={(dm) => set({ dm })} />}
+          {value.dm && <MessageEditor label="Direct message" context={kind} values={values} {...form.bind('dm')} value={value.dm} />}
         </>
       )}
-      <div style={row}>
-        <Button size="sm" disabled={pending} onClick={() => run(() => updateGreeting(serverId, kind, value))}>{pending ? 'Saving…' : `Save ${kind}`}</Button>
-        <Status result={result} />
-      </div>
+      <SaveRow label={`Save ${kind}`} form={form} />
     </Panel>
   )
 }

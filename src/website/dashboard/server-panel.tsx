@@ -1,13 +1,13 @@
 'use client'
 
-import { useState } from 'react'
-import { Avatar, Badge, Breadcrumbs, Button, Checkbox, EmptyState, Input, Note, PageHeader, Panel, Select, StatCard } from '@tutla/design'
+import { type ComponentType, useState } from 'react'
+import { Badge, Breadcrumbs, Note, PageHeader, Panel, StatCard } from '@tutla/design'
 import type { SettingField, SettingValue } from '@/systems/settings/builder'
 import type { TeamMember } from '@/lib/discord/servers'
 import { IconBan, IconChat, IconClock, IconEmbed, IconForm, IconGift, IconInbox, IconInfo, IconLevel, IconLog, IconPointer, IconSettings, IconStar, IconTag, IconTicket, IconTrash, IconUserPlus, IconUsers } from '@/website/shared/icons'
 import { SideNav } from '@/website/shared/side-nav'
 import { inviteLinks } from '@/website/shared/links'
-import { addMember, removeMember, updateSetting } from '@/systems/settings/actions'
+import { SettingCard, Team } from '@/systems/settings/tab'
 import { ServerIcon } from './server-icon'
 import { Autoresponder } from '@/systems/autoresponder/tab'
 import { Embeds } from '@/systems/embeds/tab'
@@ -23,7 +23,7 @@ import { AutoDelete } from '@/systems/autodelete/tab'
 import { AutoMessages } from '@/systems/automessages/tab'
 import { AutoRoles, ReactionRoles } from '@/systems/roles/tab'
 import { Tickets } from '@/systems/tickets/tab'
-import { row, text, title, useAction } from './ui'
+import { text } from './ui'
 
 interface Props {
   server: { id: string; name: string; icon: string | null; botIsAdmin: boolean }
@@ -40,118 +40,15 @@ interface Props {
   startTab?: string
 }
 
-function SettingCard({ serverId, field, saved }: { serverId: string; field: SettingField; saved: SettingValue | undefined }) {
-  const initial = saved ?? (field.kind === 'toggle' ? false : '')
-  const [value, setValue] = useState<SettingValue>(initial)
-  const { pending, result, run, clear } = useAction()
-  const changed = value !== initial
-  const edit = (next: SettingValue) => {
-    clear()
-    setValue(next)
-  }
-  // A channel or role that was deleted, or that the server no longer sends.
-  const missing = field.kind === 'select' && saved !== undefined && !field.options.some((o) => o.value === saved)
-
-  return (
-    <Panel style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div>
-        <h3 style={title}>{field.label}</h3>
-        <p style={text}>{field.description}</p>
-      </div>
-      {field.kind === 'select' && (
-        <Select
-          aria-label={field.label}
-          placeholder="Not set"
-          value={missing && !changed ? '' : String(value)}
-          options={field.options}
-          disabled={pending}
-          onChange={(e) => edit(e.target.value)}
-        />
-      )}
-      {field.kind === 'text' && (
-        <Input aria-label={field.label} placeholder="Not set" value={String(value)} maxLength={field.maxLength} disabled={pending} onChange={(e) => edit(e.target.value)} />
-      )}
-      {field.kind === 'toggle' && <Checkbox label="On" checked={value === true} disabled={pending} onChange={(e) => edit(e.target.checked)} />}
-
-      {missing && !changed && <Note tone="warning">What was chosen here no longer exists. Pick another one, or clear it.</Note>}
-      <div style={row}>
-        <Button size="sm" disabled={pending || !changed || value === ''} onClick={() => run(() => updateSetting(serverId, field.key, value))}>
-          {pending ? 'Saving…' : 'Save'}
-        </Button>
-        {saved !== undefined && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={pending}
-            onClick={() => run(() => updateSetting(serverId, field.key, null), () => setValue(field.kind === 'toggle' ? false : ''))}
-          >
-            Clear
-          </Button>
-        )}
-        <span role="status" style={{ ...text, color: result?.ok ? 'var(--state-success-text)' : 'var(--state-error-text)' }}>
-          {result && (result.ok ? 'Saved' : result.error)}
-        </span>
-      </div>
-    </Panel>
-  )
+interface Tab {
+  id: string
+  label: string
+  Icon: typeof IconLog
+  /** What it shows. The tabs of the server itself get other props, and are drawn below. */
+  Tab?: ComponentType<FeatureProps>
 }
 
-function Team({ serverId, team, canEdit, viewerId }: { serverId: string; team: TeamMember[]; canEdit: boolean; viewerId: string }) {
-  const [username, setUsername] = useState('')
-  const { pending, result, run } = useAction()
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <p style={{ ...text, maxWidth: '70ch' }}>
-        Team members can change this server&apos;s Tutla Assistant settings. They only need a Tutla account: they don&apos;t have
-        to be in the Discord server. Members with the Manage Server permission can already do this, and only they can change the team.
-      </p>
-      {canEdit && (
-        <Panel>
-          <form
-            style={{ ...row, alignItems: 'flex-end' }}
-            onSubmit={(e) => {
-              e.preventDefault()
-              run(() => addMember(serverId, username), () => setUsername(''))
-            }}
-          >
-            <Input
-              label="Tutla username"
-              placeholder="username"
-              prefix="@"
-              value={username}
-              disabled={pending}
-              onChange={(e) => setUsername(e.target.value)}
-              style={{ flex: '1 1 220px', minWidth: 0 }}
-            />
-            <Button type="submit" size="sm" disabled={pending || !username.trim()}>{pending ? 'Working…' : 'Add to team'}</Button>
-          </form>
-          {result && !result.ok && <p role="alert" style={{ ...text, marginTop: 10, color: 'var(--state-error-text)' }}>{result.error}</p>}
-        </Panel>
-      )}
-      {team.length === 0 ? (
-        <EmptyState>Nobody is on the team yet.</EmptyState>
-      ) : (
-        team.map((m) => (
-          <Panel key={m.id} style={{ ...row, padding: '14px 18px' }}>
-            <Avatar name={m.name} src={m.avatarUrl} size={36} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ ...title, fontSize: '0.86rem', overflowWrap: 'anywhere' }}>{m.name}</div>
-              <div style={{ ...text, fontSize: '0.74rem', overflowWrap: 'anywhere' }}>@{m.username}{m.id === viewerId && ' (you)'}</div>
-            </div>
-            {canEdit && (
-              <Button size="sm" variant="danger" disabled={pending} onClick={() => run(() => removeMember(serverId, m.id))}>
-                Remove<span style={{ position: 'absolute', clipPath: 'inset(50%)', width: 1, height: 1, overflow: 'hidden' }}> {m.name}</span>
-              </Button>
-            )}
-          </Panel>
-        ))
-      )}
-    </div>
-  )
-}
-
-const SECTIONS = [
+const SECTIONS: { title: string; items: Tab[] }[] = [
   {
     title: 'Server',
     items: [
@@ -163,35 +60,35 @@ const SECTIONS = [
   {
     title: 'Features',
     items: [
-      { id: 'logging', label: 'Logging', Icon: IconLog },
-      { id: 'greetings', label: 'Welcome & leave', Icon: IconUserPlus },
-      { id: 'starboards', label: 'Starboards', Icon: IconStar },
-      { id: 'autoresponder', label: 'Autoresponder', Icon: IconChat },
-      { id: 'embeds', label: 'Embeds', Icon: IconEmbed },
-      { id: 'reactionroles', label: 'Reaction roles', Icon: IconPointer },
-      { id: 'giveaways', label: 'Giveaways', Icon: IconGift },
-      { id: 'levels', label: 'Levels', Icon: IconLevel },
+      { id: 'logging', label: 'Logging', Icon: IconLog, Tab: Logging },
+      { id: 'greetings', label: 'Welcome & leave', Icon: IconUserPlus, Tab: Greetings },
+      { id: 'starboards', label: 'Starboards', Icon: IconStar, Tab: Starboards },
+      { id: 'autoresponder', label: 'Autoresponder', Icon: IconChat, Tab: Autoresponder },
+      { id: 'embeds', label: 'Embeds', Icon: IconEmbed, Tab: Embeds },
+      { id: 'reactionroles', label: 'Reaction roles', Icon: IconPointer, Tab: ReactionRoles },
+      { id: 'giveaways', label: 'Giveaways', Icon: IconGift, Tab: Giveaways },
+      { id: 'levels', label: 'Levels', Icon: IconLevel, Tab: Levels },
     ],
   },
   {
     title: 'Moderation',
     items: [
-      { id: 'autodelete', label: 'Auto delete', Icon: IconTrash },
-      { id: 'autoban', label: 'Autoban', Icon: IconBan },
-      { id: 'automessages', label: 'Auto messages', Icon: IconClock },
-      { id: 'autoroles', label: 'Autoroles', Icon: IconTag },
+      { id: 'autodelete', label: 'Auto delete', Icon: IconTrash, Tab: AutoDelete },
+      { id: 'autoban', label: 'Autoban', Icon: IconBan, Tab: AutoBan },
+      { id: 'automessages', label: 'Auto messages', Icon: IconClock, Tab: AutoMessages },
+      { id: 'autoroles', label: 'Autoroles', Icon: IconTag, Tab: AutoRoles },
     ],
   },
   {
     title: 'Forms',
     items: [
-      { id: 'forms', label: 'All forms', Icon: IconForm },
-      { id: 'submissions', label: 'Submissions', Icon: IconInbox },
+      { id: 'forms', label: 'All forms', Icon: IconForm, Tab: Forms },
+      { id: 'submissions', label: 'Submissions', Icon: IconInbox, Tab: Submissions },
     ],
   },
   {
     title: 'Tickets',
-    items: [{ id: 'tickets', label: 'Ticket panels', Icon: IconTicket }],
+    items: [{ id: 'tickets', label: 'Ticket panels', Icon: IconTicket, Tab: Tickets }],
   },
 ]
 const TABS = SECTIONS.flatMap((s) => s.items)
@@ -220,6 +117,7 @@ export default function ServerPanel({ server, details, dates, fields, values, te
   }
   const props: FeatureProps = { ...features, serverId: server.id }
   const { inviteServer } = inviteLinks(clientId)
+  const Feature = TABS.find((t) => t.id === tab)?.Tab
 
   return (
     <>
@@ -249,21 +147,7 @@ export default function ServerPanel({ server, details, dates, fields, values, te
               {fields.map((f) => <SettingCard key={f.key} serverId={server.id} field={f} saved={values[f.key]} />)}
             </div>
           )}
-          {tab === 'logging' && <Logging {...props} />}
-          {tab === 'greetings' && <Greetings {...props} />}
-          {tab === 'starboards' && <Starboards {...props} />}
-          {tab === 'autoresponder' && <Autoresponder {...props} />}
-          {tab === 'embeds' && <Embeds {...props} />}
-          {tab === 'reactionroles' && <ReactionRoles {...props} />}
-          {tab === 'giveaways' && <Giveaways {...props} />}
-          {tab === 'levels' && <Levels {...props} />}
-          {tab === 'autodelete' && <AutoDelete {...props} />}
-          {tab === 'autoban' && <AutoBan {...props} />}
-          {tab === 'automessages' && <AutoMessages {...props} />}
-          {tab === 'autoroles' && <AutoRoles {...props} />}
-          {tab === 'forms' && <Forms {...props} />}
-          {tab === 'submissions' && <Submissions {...props} />}
-          {tab === 'tickets' && <Tickets {...props} />}
+          {Feature && <Feature {...props} />}
           {tab === 'team' && <Team serverId={server.id} team={team} canEdit={canEditTeam} viewerId={viewerId} />}
           {tab === 'details' && (
             <>
