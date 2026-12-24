@@ -106,6 +106,7 @@ model TutlaAccount {
   syncedAt         DateTime @default(now())
 
   teams ServerTeamMember[]
+  premiumServers ServerPremium[]
 
   @@map("tutla_account")
 }
@@ -536,6 +537,41 @@ model ServerTeamMember {
   @@id([guildId, accountId])
   @@index([accountId])
   @@map("server_team_member")
+}
+
+/// A server where an administrator with premium turned on the premium modules. They stay on for as
+/// long as that account has premium and manages the server: see src/lib/account/server-premium.ts.
+model ServerPremium {
+  guildId     String       @id
+  accountId   String
+  account     TutlaAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  activatedAt DateTime     @default(now())
+
+  @@index([accountId])
+  @@map("server_premium")
+}
+
+/// A Discord role whose members are staff, and what they may do. Permissions are in src/systems/staff/permissions.ts.
+model StaffRole {
+  guildId     String
+  roleId      String
+  /// Permission keys
+  permissions Json     @default("[]")
+  createdAt   DateTime @default(now())
+
+  @@id([guildId, roleId])
+  @@map("staff_role")
+}
+
+/// How staff works in a server.
+model StaffConfig {
+  guildId         String  @id
+  /// What team members with a connected Discord account may do. Null means everything.
+  teamPermissions Json?
+  /// Only the owner of the server may change the staff settings, not other administrators.
+  ownerOnly       Boolean @default(false)
+
+  @@map("staff_config")
 }
 
 /// Release notes shown by /changelog. Added with /panel changelog.

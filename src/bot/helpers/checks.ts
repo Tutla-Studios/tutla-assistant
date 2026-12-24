@@ -1,6 +1,8 @@
 import {
     ButtonStyle,
     ComponentType,
+    type GuildMember,
+    type PermissionsBitField,
     type RepliableInteraction
 } from 'discord.js'
 import { prisma } from '@/lib/database/prisma'
@@ -11,6 +13,9 @@ import { button, hidden, linkButton, row } from '@/bot/helpers/replies'
 import { accountHasPremium } from '@/lib/account/premium'
 import { premiumUrl, siteUrl } from '@/lib/site/urls'
 import { CommandError } from './errors'
+import { serverHasPremium } from '@/lib/discord/servers'
+import { staffCheck } from '@/systems/staff/staff'
+import { STAFF_PERMISSIONS } from '@/systems/staff/permissions'
 
 export const TOS_URL = 'https://tutla.net/legal'
 
@@ -108,12 +113,39 @@ export async function premiumCheck(interaction: RepliableInteraction): Promise<b
   return false
 }
 
-/** Server permissions from the command registry: any one of them is enough. */
+/** True if the server has premium activated. Otherwise says how to activate it, and returns false. */
+export async function serverPremiumCheck(interaction: RepliableInteraction): Promise<boolean> {
+  if (!interaction.inCachedGuild()) {
+    await interaction.reply(hidden('This only works in a server.'))
+    return false
+  }
+  if ((await serverHasPremium(interaction.guild)).active) return true
+  await interaction.reply({
+    content: `🔮 This needs **Tutla Premium** for this server. An administrator with premium can activate it in the [dashboard](<${siteUrl()}/dashboard/${interaction.guildId}?tab=settings>).`,
+    components: [row(linkButton('Get Tutla Premium', premiumUrl()))],
+    ephemeral: true,
+  })
+  return false
+}
+
+/** Server permissions, or the staff permission, from the command registry: any one of them is enough. */
+export async function hasCommandPermission(userId: string, member: GuildMember | null, memberPermissions: Readonly<PermissionsBitField> | null, meta: CommandMeta): Promise<boolean> {
+  if (!meta.permissions?.length && !meta.staffPermission) return true
+  if (meta.permissions?.some((p) => memberPermissions?.has(p))) return true
+  if (meta.staffPermission && member && (await staffCheck(member, meta.staffPermission))) return true
+  return !!meta.staffBypass && (await adminLevel(userId)) >= AdminLevel.Admin
+}
+
+/** What a member is missing, for when hasCommandPermission says no. */
+export function missingPermission(meta: CommandMeta): string {
+  const needed = [...(meta.permissions ?? []).map(permissionLabel), ...(meta.staffPermission ? [`the staff permission "${STAFF_PERMISSIONS[meta.staffPermission]}"`] : [])]
+  return `You need this permission to use this command: ${needed.join(' or ')}.`
+}
+
 async function permissionCheck(interaction: RepliableInteraction, meta: CommandMeta): Promise<boolean> {
-  if (!meta.permissions?.length) return true
-  if (meta.permissions.some((p) => interaction.memberPermissions?.has(p))) return true
-  if (meta.staffBypass && (await adminLevel(interaction.user.id)) >= AdminLevel.Admin) return true
-  await interaction.reply(hidden(`You need this permission to use this command: ${meta.permissions.map(permissionLabel).join(' or ')}.`))
+  const member = interaction.inCachedGuild() ? interaction.member : null
+  if (await hasCommandPermission(interaction.user.id, member, interaction.memberPermissions, meta)) return true
+  await interaction.reply(hidden(missingPermission(meta)))
   return false
 }
 
@@ -134,7 +166,8 @@ export async function commandCheck(interaction: RepliableInteraction, meta: Comm
 
   if (!(await permissionCheck(interaction, meta))) return false
 
-  if (meta.premium && !(await premiumCheck(interaction))) return false
+  if (meta.premium === 'server' && !(await serverPremiumCheck(interaction))) return false
+  if (meta.premium === true && !(await premiumCheck(interaction))) return false
 
   if (!user?.tosAcceptedAt) {
     // The prompt uses up this interaction's reply, so the user re-runs the command after accepting.

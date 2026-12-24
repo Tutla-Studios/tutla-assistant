@@ -1,7 +1,10 @@
 import type { Message } from 'discord.js'
 import { state } from '@/bot/state'
+import { runPrefixCommand } from '@/bot/prefix'
+
 export async function execute(message: Message) {
   if (message.author.bot) return
+  if (await runPrefixCommand(message).catch((err) => (console.error('Text command failed:', err), false))) return
 
   if (message.author.id in state.afkUsers){
     delete state.afkUsers[message.author.id];

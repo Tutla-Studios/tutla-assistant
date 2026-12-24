@@ -75,6 +75,7 @@ export default function ServerList({ viewer, profile, premium, staff, list, clie
         <Badge variant="outline" tone="muted">View only</Badge>
       )}
       {s.access === 'team' && <Badge variant="outline">Team</Badge>}
+      {s.access === 'staff' && <Badge variant="outline">Staff</Badge>}
       {!s.botIsAdmin && <Badge variant="outline" tone="warning">Missing permission</Badge>}
     </ServerCard>
   )

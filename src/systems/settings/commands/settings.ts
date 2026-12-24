@@ -35,7 +35,9 @@ export default defineCommand({
   execute: (interaction) =>
     inServer(interaction, async (ctx, sub) => {
       const tutla = await accountForDiscord(ctx.user.id)
-      if (!tutla || !(await serverAccess(ctx.guild, tutla))) {
+      const access = tutla && (await serverAccess(ctx.guild, tutla))
+      // Staff members only see the staff pages.
+      if (!access || access === 'staff') {
         throw new CommandError("You need the Manage Server permission, or to be on this server's team, to see or change its settings.")
       }
 

@@ -7,7 +7,8 @@ import type { TeamMember } from '@/lib/discord/servers'
 import { IconBan, IconChat, IconClock, IconEmbed, IconForm, IconGift, IconInbox, IconInfo, IconLevel, IconLog, IconPointer, IconSettings, IconStar, IconTag, IconTicket, IconTrash, IconUserPlus, IconUsers } from '@/website/shared/icons'
 import { SideNav } from '@/website/shared/side-nav'
 import { inviteLinks } from '@/website/shared/links'
-import { SettingCard, Team } from '@/systems/settings/tab'
+import { ServerPremiumCard, SettingCard, Team } from '@/systems/settings/tab'
+import type { ServerPremiumState } from '@/lib/account/server-premium'
 import { ServerIcon } from './server-icon'
 import { Autoresponder } from '@/systems/autoresponder/tab'
 import { Embeds } from '@/systems/embeds/tab'
@@ -33,6 +34,8 @@ interface Props {
   values: Record<string, SettingValue>
   team: TeamMember[]
   canEditTeam: boolean
+  serverPremium: ServerPremiumState
+  viewerHasPremium: boolean
   viewerId: string
   clientId: string
   features: Omit<FeatureProps, 'serverId'>
@@ -95,7 +98,7 @@ const TABS = SECTIONS.flatMap((s) => s.items)
 
 const date = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-export default function ServerPanel({ server, details, dates, fields, values, team, canEditTeam, viewerId, clientId, features, startTab }: Props) {
+export default function ServerPanel({ server, details, dates, fields, values, team, canEditTeam, serverPremium, viewerHasPremium, viewerId, clientId, features, startTab }: Props) {
   const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) ? startTab! : 'settings')
   const openTab = (id: string) => {
     setTab(id)
@@ -144,6 +147,7 @@ export default function ServerPanel({ server, details, dates, fields, values, te
         <div>
           {tab === 'settings' && (
             <div style={{ display: 'grid', gap: 14, alignItems: 'start', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 380px), 1fr))' }}>
+              <ServerPremiumCard serverId={server.id} state={serverPremium} canEdit={canEditTeam} viewerHasPremium={viewerHasPremium} viewerId={viewerId} />
               {fields.map((f) => <SettingCard key={f.key} serverId={server.id} field={f} saved={values[f.key]} />)}
             </div>
           )}

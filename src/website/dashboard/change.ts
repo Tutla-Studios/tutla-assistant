@@ -4,7 +4,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { AccountUnavailableError, type LinkedAccount } from '@/lib/account/account'
 import { hasPremium } from '@/lib/account/premium'
 import { requireViewer } from '@/lib/account/viewer'
-import { botGuild, serverAccess } from '@/lib/discord/servers'
+import { botGuild, serverAccess, serverHasPremium, staffSettingsLocked } from '@/lib/discord/servers'
 import { SettingError } from '@/systems/settings/builder'
 import type { Editor } from '@/systems/shared/input'
 
@@ -16,7 +16,11 @@ export type ActionResult = { ok: true; url?: string; note?: string } | { ok: fal
  */
 export async function change(
   guildId: unknown,
-  need: 'team' | 'admin',
+  /**
+   * `staff`: anyone with access, staff members too. `team`: the team and administrators. `admin`: only
+   * administrators. `staffAdmin`: administrators, or only the owner when they keep the staff settings to themselves.
+   */
+  need: 'staff' | 'team' | 'admin' | 'staffAdmin',
   /** May return a link, or `{ note }`, to show with the result. */
   run: (guild: NonNullable<ReturnType<typeof botGuild>>, viewer: LinkedAccount, editor: Editor) => Promise<unknown>,
 ): Promise<ActionResult> {
@@ -27,8 +31,11 @@ export async function change(
     const guild = botGuild(guildId)
     const access = guild && (await serverAccess(guild, viewer))
     if (!guild || !access) throw new SettingError("You can't change this server.")
-    if (need === 'admin' && access !== 'admin') throw new SettingError('Only people who can manage the Discord server can do this.')
-    result = await run(guild, viewer, { premium: await hasPremium(viewer), admin: access === 'admin' })
+    if (need === 'team' && access === 'staff') throw new SettingError('Staff members can only see the staff pages.')
+    if ((need === 'admin' || need === 'staffAdmin') && access !== 'admin') throw new SettingError('Only people who can manage the Discord server can do this.')
+    if (need === 'staffAdmin' && (await staffSettingsLocked(guild, viewer))) throw new SettingError('Only the owner of the server can change the staff settings.')
+    const [own, server] = await Promise.all([hasPremium(viewer), serverHasPremium(guild)])
+    result = await run(guild, viewer, { premium: own || server.active, admin: access === 'admin' })
   } catch (err) {
     unstable_rethrow(err) // redirects
     if (err instanceof SettingError || err instanceof AccountUnavailableError) return { ok: false, error: err.message }

@@ -1,0 +1,92 @@
+/** Runs text commands like `!!warn @user spam`. Commands add them with `prefix` in defineCommand. */
+import type { Message } from 'discord.js'
+import { commands, type Command } from '@/bot/commands'
+import { commandMeta, type PrefixCommand, type PrefixContext } from '@/bot/command'
+import { adminLevel, hasCommandPermission, isPremium, missingPermission } from '@/bot/helpers/checks'
+import { tokenize } from '@/bot/helpers/args'
+import { CommandError } from '@/bot/helpers/errors'
+import { Cooldowns } from '@/bot/helpers/timing'
+import { prisma } from '@/lib/database/prisma'
+import { getSetting, serverHasPremium } from '@/lib/discord/servers'
+import { AdminLevel } from '@/lib/account/admin-levels'
+import { premiumUrl, siteUrl } from '@/lib/site/urls'
+import { DEFAULT_PREFIX, PREFIX } from '@/systems/settings'
+
+interface Entry {
+  command: Command
+  prefix: PrefixCommand
+}
+
+/** By name and alias, in lower case. */
+const registry = new Map<string, Entry>()
+for (const command of commands.values()) {
+  for (const [name, prefix] of Object.entries(command.prefix ?? {})) {
+    for (const key of [name, ...(prefix.aliases ?? [])]) {
+      const k = key.toLowerCase()
+      if (registry.has(k)) console.warn(`Text command "${k}" is defined twice; /${command.data.name} wins.`)
+      registry.set(k, { command, prefix })
+    }
+  }
+}
+
+const cooldowns = new Cooldowns()
+
+/** The prefix of a server. */
+export async function serverPrefix(guildId: string): Promise<string> {
+  const value = await getSetting(guildId, PREFIX)
+  return typeof value === 'string' && value ? value : DEFAULT_PREFIX
+}
+
+/** Runs the message as a text command if it is one. True when it was. */
+export async function runPrefixCommand(message: Message): Promise<boolean> {
+  if (!registry.size || !message.inGuild() || message.author.bot || !message.content) return false
+  const prefix = await serverPrefix(message.guildId)
+  if (!message.content.startsWith(prefix)) return false
+
+  const body = message.content.slice(prefix.length)
+  const name = body.match(/^\S+/)?.[0]
+  const entry = name && registry.get(name.toLowerCase())
+  if (!entry) return false
+  const rest = body.slice(name.length).trim()
+
+  const reply = (content: Parameters<PrefixContext['reply']>[0]) =>
+    message.reply(typeof content === 'string' ? { content, allowedMentions: { repliedUser: false, parse: [] } } : { allowedMentions: { repliedUser: false, parse: [] }, ...content })
+
+  try {
+    const member = message.member ?? (await message.guild.members.fetch(message.author.id))
+    const meta = commandMeta(entry.command, entry.prefix.subcommand)
+    const user = await prisma.discordUser.findUnique({ where: { id: message.author.id } })
+
+    if (user?.banned && (await adminLevel(message.author.id)) < AdminLevel.Admin) return true
+    if (!(await hasCommandPermission(message.author.id, member, member.permissions, meta))) throw new CommandError(missingPermission(meta))
+    if (meta.premium === 'server' && !(await serverHasPremium(message.guild)).active) {
+      throw new CommandError(`🔮 This needs **Tutla Premium** for this server. An administrator with premium can activate it in the dashboard: <${siteUrl()}/dashboard/${message.guildId}?tab=settings>`)
+    }
+    if (meta.premium === true && !(await isPremium(message.author.id))) throw new CommandError(`🔮 This command needs **Tutla Premium**: <${premiumUrl()}>`)
+    // The terms are accepted with a button, which only slash commands can show.
+    if (!user?.tosAcceptedAt) throw new CommandError('Run any slash command of Tutla Assistant first, to accept its terms.')
+
+    const key = `${message.author.id}:${entry.command.data.name}`
+    if (entry.command.cooldown) {
+      const left = cooldowns.left(key)
+      if (left) throw new CommandError(`This command is on cooldown. Try again in ${(left / 1000).toFixed(1)} seconds.`)
+      cooldowns.start(key, entry.command.cooldown * 1000)
+    }
+
+    const replied = message.reference?.messageId ? await message.fetchReference().catch(() => null) : null
+    await entry.prefix.run({
+      message,
+      member,
+      args: tokenize(rest),
+      rest,
+      replied: replied?.inGuild() ? replied : null,
+      prefix,
+      reply,
+    })
+  } catch (err) {
+    const userFacing = err instanceof CommandError
+    if (!userFacing) console.error(`Error executing ${prefix}${name}:`, err)
+    await reply(userFacing ? err.message : 'Oops! Something went wrong.').catch(() => null)
+  }
+  return true
+}

@@ -5,7 +5,8 @@ import { Avatar, Button, Checkbox, EmptyState, Input, Note, Panel, Select } from
 import type { TeamMember } from '@/lib/discord/servers'
 import { Entry } from '@/website/dashboard/fields'
 import { row, stack, Status, text, title, useAction } from '@/website/dashboard/ui'
-import { addMember, removeMember, updateSetting } from './actions'
+import { activatePremium, addMember, deactivatePremium, removeMember, updateSetting } from './actions'
+import type { ServerPremiumState } from '@/lib/account/server-premium'
 import type { SettingField, SettingValue } from './builder'
 
 export function SettingCard({ serverId, field, saved }: { serverId: string; field: SettingField; saved: SettingValue | undefined }) {
@@ -58,6 +59,69 @@ export function SettingCard({ serverId, field, saved }: { serverId: string; fiel
         )}
         <Status result={result} />
       </div>
+    </Panel>
+  )
+}
+
+/** Premium for the whole server: who activated it, and turning it on or off. */
+export function ServerPremiumCard({ serverId, state, canEdit, viewerHasPremium, viewerId }: {
+  serverId: string
+  state: ServerPremiumState
+  /** Manages the server. */
+  canEdit: boolean
+  viewerHasPremium: boolean
+  viewerId: string
+}) {
+  const { pending, result, run } = useAction()
+  const by = state.activatedBy
+  const mine = by?.id === viewerId
+  const paused = state.paused === 'no-premium'
+    ? `Paused: @${by?.username} no longer has Tutla Premium.`
+    : state.paused === 'not-admin'
+      ? `Paused: @${by?.username} no longer manages this server.`
+      : null
+
+  return (
+    <Panel style={stack}>
+      <div>
+        <h3 style={title}>Premium for this server {state.active && '🔮'}</h3>
+        <p style={text}>
+          An administrator with Tutla Premium can turn on the premium modules for everyone here: staff management, cases, the DJ role
+          and support messages. They stay on for as long as that administrator has premium.
+        </p>
+      </div>
+      {by && (
+        <div style={row}>
+          <Avatar name={by.name} src={by.avatarUrl} size={28} />
+          <p style={text}>
+            {state.active ? 'Activated' : 'Was activated'} by {by.name} (@{by.username}){mine && ' (you)'}
+            {state.activatedAt && ` on ${new Date(state.activatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`}.
+          </p>
+        </div>
+      )}
+      {paused && (
+        <Note tone="warning">
+          {paused} Settings and data are kept. {viewerHasPremium && canEdit ? 'You can activate it with your premium instead.' : 'Another administrator with premium can activate it again.'}
+        </Note>
+      )}
+      {canEdit && (
+        <div style={row}>
+          {(!state.active || !mine) && viewerHasPremium && (
+            <Button size="sm" disabled={pending} onClick={() => run(() => activatePremium(serverId))}>
+              {pending ? 'Working…' : by ? 'Activate with my premium' : 'Activate premium'}
+            </Button>
+          )}
+          {by && (
+            <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => deactivatePremium(serverId))}>
+              Deactivate
+            </Button>
+          )}
+          {!viewerHasPremium && !state.active && (
+            <a href="/premium" style={{ ...text, color: 'var(--text-link, inherit)' }}>Get Tutla Premium to activate it</a>
+          )}
+          <Status result={result} />
+        </div>
+      )}
     </Panel>
   )
 }

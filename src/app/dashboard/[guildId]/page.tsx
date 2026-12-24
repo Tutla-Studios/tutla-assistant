@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { ChannelType, PermissionFlagsBits, type Guild } from 'discord.js'
 import { requireViewer } from '@/lib/account/viewer'
-import { botGuild, getSettings, listTeam, serverAccess } from '@/lib/discord/servers'
+import { botGuild, getSettings, listTeam, serverAccess, serverHasPremium } from '@/lib/discord/servers'
 import { serverSettings } from '@/systems/settings'
 import { getConfig } from '@/systems/shared/config'
 import { listSubmissions } from '@/systems/forms/forms'
@@ -17,6 +17,9 @@ import { POSTABLE } from '@/systems/shared/input'
 import { Shell } from '@/website/shared/shell'
 import ServerPanel from '@/website/dashboard/server-panel'
 import { NOINDEX } from '@/lib/site/seo'
+import { staffStatus } from '@/systems/staff/staff'
+import { STAFF_PERMISSIONS } from '@/systems/staff/permissions'
+import { StaffHome } from '@/systems/staff/tab'
 
 export const metadata: Metadata = { title: 'Server settings', robots: NOINDEX }
 
@@ -52,8 +55,24 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
   const access = guild && (await serverAccess(guild, viewer))
   if (!guild || !access) notFound()
 
-  const [values, team, config, embeds, submissions, giveaways, levels, premium] = await Promise.all([
-    getSettings(guildId), listTeam(guildId), getConfig(guildId), listEmbeds(guildId), listSubmissions(guild), listGiveaways(guild), leaderboard(guild, 0, 25), hasPremium(viewer),
+  if (access === 'staff') {
+    // Members with a staff role who don't manage the server only see the staff pages.
+    const member = viewer.discord && (await guild.members.fetch(viewer.discord.id).catch(() => null))
+    if (!member) notFound()
+    const status = await staffStatus(member)
+    return (
+      <Shell>
+        <StaffHome
+          server={{ id: guild.id, name: guild.name, icon: guild.iconURL({ size: 128 }) }}
+          roles={status.roleIds.map((id) => guild.roles.cache.get(id)?.name ?? 'Deleted role')}
+          permissions={[...status.permissions].map((p) => STAFF_PERMISSIONS[p])}
+        />
+      </Shell>
+    )
+  }
+
+  const [values, team, config, embeds, submissions, giveaways, levels, ownPremium, serverPremium] = await Promise.all([
+    getSettings(guildId), listTeam(guildId), getConfig(guildId), listEmbeds(guildId), listSubmissions(guild), listGiveaways(guild), leaderboard(guild, 0, 25), hasPremium(viewer), serverHasPremium(guild),
   ])
   return (
     <Shell>
@@ -76,6 +95,8 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
         values={values}
         team={team}
         canEditTeam={access === 'admin'}
+        serverPremium={serverPremium}
+        viewerHasPremium={ownPremium}
         viewerId={viewer.id}
         clientId={process.env.DISCORD_CLIENT_ID ?? ''}
         startTab={typeof tab === 'string' ? tab : undefined}
@@ -86,7 +107,8 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
           submissions,
           giveaways,
           leaderboard: levels,
-          premium,
+          // Premium settings unlock with the viewer's own premium, or the server's.
+          premium: ownPremium || serverPremium.active,
           admin: access === 'admin',
           viewerDiscordId: viewer.discord?.id ?? null,
           defaults: { greetings: DEFAULT_GREETING, starboards: DEFAULT_STARBOARD, entry: DEFAULT_ENTRY },

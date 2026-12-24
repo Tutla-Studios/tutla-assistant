@@ -37,13 +37,13 @@ interface RawCommand {
 const SUBCOMMAND = 1
 const SUBCOMMAND_GROUP = 2
 
-function commandify(name: string, description: string, options: RawOption[] = [], premium = false): string {
+function commandify(name: string, description: string, options: RawOption[] = [], premium: boolean | 'server' = false): string {
   let line = `**/${name}`
   for (const opt of options) {
     if (opt.type <= SUBCOMMAND_GROUP) continue
     line += ` \`[${opt.required ? '' : 'Optional: '}${opt.name}]\``
   }
-  if (premium) line += ' 🔮'
+  if (premium) line += premium === 'server' ? ' 🔮 (server)' : ' 🔮'
   line += `**\n ${description}\n`
   return line
 }

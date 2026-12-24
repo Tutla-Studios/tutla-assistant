@@ -7,9 +7,13 @@ import {
     type AutocompleteInteraction,
     type ButtonInteraction,
     type ChatInputCommandInteraction,
+    type GuildMember,
+    type Message,
+    type MessageReplyOptions,
     type ModalSubmitInteraction,
     type PermissionsString,
 } from 'discord.js'
+import type { StaffPermission } from '@/systems/staff/permissions'
 
 export enum CommandScope {
   /** Deployed to DISCORD_GUILD_ID only — instant, good for dev/admin commands. */
@@ -64,14 +68,45 @@ export interface CommandMeta {
   help?: string
   /** Example usage. Commands that have one are featured on the homepage. */
   example?: string
-  /** Premium users only (shows 🔮 in /help). */
-  premium?: boolean
+  /**
+   * Premium users only (shows 🔮 in /help). `'server'`: only in servers where an administrator
+   * activated premium, for anyone there.
+   */
+  premium?: boolean | 'server'
   /** Needs a connected Tutla account (/connect). Defaults to true for premium commands. */
   account?: boolean
   /** Discord permissions, any one of which lets a member run this. Checked before the command runs. */
   permissions?: readonly PermissionsString[]
   /** Bot staff may run this without having `permissions`. */
   staffBypass?: boolean
+  /** Server staff with this permission may run it, besides members with `permissions`. See src/systems/staff. */
+  staffPermission?: StaffPermission
+}
+
+/** A text command in a server, like `!!warn @user spam`. */
+export interface PrefixContext {
+  message: Message<true>
+  /** Who wrote it. */
+  member: GuildMember
+  /** The words after the command's name. "Quoted text" is one word. */
+  args: string[]
+  /** Everything after the command's name, as it was written. */
+  rest: string
+  /** The message it answers, if it is a reply. Commands use its author as the member to act on. */
+  replied: Message<true> | null
+  /** The prefix that was used, for usage hints. */
+  prefix: string
+  reply(content: string | MessageReplyOptions): Promise<Message>
+}
+
+/** A text version of a command. Errors from `run` are shown like those of slash commands: throw a CommandError. */
+export interface PrefixCommand {
+  /** Without the prefix: "warn <member> [reason]". */
+  usage: string
+  aliases?: readonly string[]
+  /** Whose metadata (premium, permissions) applies: a subcommand of the slash command, or the command itself. */
+  subcommand?: string
+  run(ctx: PrefixContext): Promise<void>
 }
 
 export interface Command extends CommandMeta {
@@ -88,6 +123,8 @@ export interface Command extends CommandMeta {
   cooldown?: number
   execute(interaction: ChatInputCommandInteraction): Promise<void>
   autocomplete?(interaction: AutocompleteInteraction): Promise<void>
+  /** Text versions, by name: `!!warn` runs `prefix.warn`. Only in servers. */
+  prefix?: Readonly<Record<string, PrefixCommand>>
   /** Handles buttons whose custom ID starts with "<command name>:", even after a restart. */
   button?(interaction: ButtonInteraction): Promise<void>
   /** The same for select menus. */
@@ -163,9 +200,11 @@ export function commandMeta(command: Command, subcommand?: string | null): Comma
     help: own?.help ?? (subcommand ? undefined : command.help),
     example: own?.example ?? (subcommand ? undefined : command.example),
     premium,
-    account: own?.account ?? command.account ?? premium,
+    // Server premium belongs to the server, so it needs no account of the user's own.
+    account: own?.account ?? command.account ?? premium === true,
     permissions: own?.permissions ?? command.permissions,
     staffBypass: own?.staffBypass ?? command.staffBypass,
+    staffPermission: own?.staffPermission ?? command.staffPermission,
   }
 }
 
