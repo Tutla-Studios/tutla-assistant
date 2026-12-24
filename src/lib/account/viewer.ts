@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { auth } from './auth'
 import { prisma } from '@/lib/database/prisma'
 import { accountForUser, type LinkedAccount } from './account'
+import { demoAccountId, isDemo } from '@/lib/demo/demo'
 
 /** Only paths on this site, so ?next= can't send people elsewhere after signing in. */
 export function safeNext(next: unknown, fallback = '/dashboard'): string {
@@ -13,6 +14,7 @@ export function safeNext(next: unknown, fallback = '/dashboard'): string {
 
 /** The Tutla user ID of the current session, or null when signed out. */
 export const sessionAccountId = cache(async (): Promise<string | null> => {
+  if (isDemo()) return demoAccountId()
   const session = await auth.api.getSession({ headers: await headers() })
   if (!session) return null
   const account = await prisma.account.findFirst({

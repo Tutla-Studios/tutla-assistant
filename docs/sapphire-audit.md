@@ -1,31 +1,106 @@
 # Sapphire, compared
 
-What Sapphire's modules do, and where Tutla Assistant has the same. **Not checked against Sapphire's panel yet**: docs.sapph.xyz renders in the browser, and no browser was connected. Check each row in the panel, and fix this file.
+Read from Sapphire's documentation (docs.sapph.xyz) on 2026-12-25: Moderation, Cases, Punish Settings, Immune Roles, Auto Moderation, Advanced AutoMod, Join Guard, Commands, Messages, General Settings, Logging, Appeals, Welcome Messages, Join Roles, Role Connections and Social Notifications. AI AutoMod is left out on purpose.
 
-| Sapphire module | Tutla Assistant | State |
+✅ the same or better · 🟡 partly · ❌ missing
+
+## Moderation
+
+| Sapphire | Tutla Assistant | |
 | --- | --- | --- |
-| Moderation: warn, mute, kick, softban, tempban, ban, unban, notes | `/mod`, `!!warn` and the other text commands | Done |
-| Cases: numbers, reasons, durations, pardon, edit reason | `/mod pardon`, `duration`, `reason`, `case`, `cases`; Cases tab | Done |
-| Evidence | The message replied to, kept with the case | Done |
-| Punishment rules (x warnings = y) | Moderation settings, punishment rules | Done |
-| Warning expiry | "Days a warning counts" | Done |
-| Reason aliases | "Reasons by short name" | Done |
-| DM templates for punishments | Messages to the member, with variables | Done |
-| Appeals | Button in the DM, modal, appeal channel | Done |
-| Mod log | "Post cases in" | Done |
-| Manual actions in Discord as cases | Audit log entries become cases | Done |
-| Mute role | "Mute with this role" | Done |
-| Protected roles, role hierarchy | Protected roles, role order, staff rank | Done |
-| Automod: spam, duplicates, caps, mentions, emoji, invites, links, zalgo, newlines, attachments, words | Automod tab | Done |
-| Anti-raid | Raids, in Automod | Done |
-| Discord AutoMod follow-up | "After Discord's AutoMod" | Done |
-| Escalation | "Again and again" | Done |
-| Custom prefix, aliases, command permissions per role and channel | Settings → Prefix; Commands tab | Done |
-| Logging | Logging tab (was there already) | Done |
-| Welcome and leave, autoroles, reaction roles, autoresponder, embeds, giveaways, tickets, levels | Their own tabs (were there already) | Done |
-| Join gate / verification (captcha) | — | Missing: check what Sapphire offers |
-| Slowmode or lockdown commands | — | Missing |
-| Mass actions (massban) | — | Missing |
-| Temporary roles | — | Missing |
-| Scheduled messages with times of day | Auto messages repeat; no fixed times | Check |
-| AI moderation | — | Left out on purpose |
+| ban, kick, mute, warn with duration and reason | `/mod`, `!!ban 7d spam` | ✅ |
+| Softban, notes | `!!softban`, `!!note` | ✅ (Sapphire has no softban) |
+| unban, unmute, unwarn | `!!unban`, `!!unmute`, `!!pardon` (one case) | 🟡 no "close all warns of a user" |
+| Review a punishment in a modal first (`-r`, "always review") | — | ❌ |
+| massban, masskick, massmute, masswarn | — | ❌ |
+| nameban/kick/mute/warn (everyone whose name has …) | — | ❌ |
+| timeban/kick/mute/warn (accounts created or joined … ago) | — | ❌ |
+| Cases with ID, type, user, reason, duration, author | ModCase, Cases tab | ✅ |
+| Proof set by a moderator, `setproof` | Evidence from the replied message only | 🟡 no command to set it later |
+| Verified proof (the user's last message) | Replied message | 🟡 not when there's no reply |
+| Moderator notes on a case | — | ❌ |
+| Last 5 messages of the user per channel; deleted messages cached for 30 minutes | — | ❌ |
+| caseinfo, caselist, caseupdate (reason, time), caseclose, casedelete | `case`, `cases`, `reason`, `duration`, `pardon`; delete on the dashboard | ✅ |
+| Cases page: filter, mass edit/close/delete | Search and filters; one at a time | 🟡 no mass edit |
+| Link case view with another server | — | ❌ |
+| Default reason and default duration per punishment type | One default mute length | 🟡 |
+| Audit log reason template (`${authortag}`…) | Fixed "moderator: reason" | 🟡 |
+| Force reason | "A reason is needed" (all types) | 🟡 not per type |
+| Delete the proof message after punishing | — | ❌ |
+| Reply to a message to punish its author | ✅ | ✅ |
+| Confirm when the user has a recent open case | — | ❌ |
+| Several active mutes at once | One mute at a time per case | 🟡 |
+| Timeouts longer than 28 days, renewed automatically | Mute role instead | 🟡 no renewal |
+| Log expired punishments | Cases end silently | ❌ |
+| Immune roles: global, or per bans/kicks/mutes/warns | Protected roles (all types) | 🟡 not per type |
+| Role hierarchy on/off | Always on, plus staff rank | 🟡 not optional |
+| DM on punish and unpunish, per type, also for other bots | Per type; manual Discord actions too | ✅ |
+| Privacy: hide author/proof in DMs and replies | — | ❌ |
+| Predefined reasons with short names | "Reasons by short name" | ✅ |
+| lock, unlock, lockall, unlockall, setslowmode | — | ❌ |
+| purge by count, time, until or between messages, by user; purge pinned on/off | `/mod purge` by count, skip/focus user | 🟡 |
+| userinfo, roleinfo, warns, usernotes | `/userinfo`, `!!cases`, notes as cases | 🟡 no roleinfo |
+| User reports: `report`, accept/ignore buttons, blacklist | — | ❌ |
+| assignrole/removerole for several roles and users, createrole, editrole, rules so others may use them | `/mod role` (one role, one member) | 🟡 |
+| Appeals through appeal.gg, with chat | DM button and modal, staff answer with buttons | 🟡 no web page or chat |
+
+## Auto moderation
+
+| Sapphire | Tutla Assistant | |
+| --- | --- | --- |
+| Spam, repeated messages, mentions, attachments, emojis, lines, capitals, zalgo, words, links, invites | Automod modules | ✅ |
+| Channel spam (the same across channels) | — | ❌ |
+| Characters (too long) | — | ❌ |
+| Polls | — | ❌ |
+| Special channels (only images, videos, emojis …) | — | ❌ |
+| Warns (too many warnings) | Punishment rules | ✅ |
+| Several conditions per rule (≥3 in 5s → delete, ≥6 in 5s → mute) | One threshold per module, plus escalation | 🟡 |
+| Word groups, each with its own actions | One word list | 🟡 |
+| Include/exclude roles and channels per condition | Per module | 🟡 |
+| Actions: report to moderators, add role, send DM, send message | Delete, notify, warn, mute, kick, ban | 🟡 |
+| Discord's AutoMod follow-up actions | "After Discord's AutoMod" | ✅ |
+| Join Guard: account age (range), default avatar, generated names (4 patterns), name contains | Autoban | 🟡 check the generated-name patterns and the age range |
+| Join Guard: creation date, guild tags, unverified bots | — | ❌ |
+| Join Guard actions: role, DM, case, message, report; log channel | Ban, kick or timeout; report channel | 🟡 |
+| Raid detection | Raids | ✅ (Sapphire has none by that name) |
+| Delete thread-created system messages | — | ❌ |
+
+## Commands and messages
+
+| Sapphire | Tutla Assistant | |
+| --- | --- | --- |
+| Prefix, several prefixes, @mention as prefix | One prefix | 🟡 |
+| Per command: prefix/slash on or off, aliases, roles, permissions, channels | Commands tab | ✅ |
+| Per command: ephemeral, auto delete input/output, auto reply, cooldown | — | ❌ |
+| Error messages (not found, wrong usage, no permission, disabled here) on or off | Always shown | ❌ |
+| Custom commands with actions | Autoresponder (no actions) | 🟡 |
+| Edit every default message, message kits | Moderation, staff and greeting messages | 🟡 |
+| Templates: send, edit a sent message, schedule at dates, automate on keywords, sticky | Embeds, auto messages, autoresponder | 🟡 no fixed dates or sticky (check) |
+| Buttons and select menus that run actions | Reaction roles, ticket and form buttons | 🟡 |
+
+## Server
+
+| Sapphire | Tutla Assistant | |
+| --- | --- | --- |
+| Manager roles, advanced permissions per module | Team, staff permissions | ✅ |
+| Error log on the dashboard | — | ❌ |
+| Dashboard changes log | Staff log for staff and moderation settings | 🟡 |
+| Config backups | — | ❌ |
+| Date format, duration language | — | ❌ |
+| Logging with ignored channels, roles, users, embeds | Logging tab | 🟡 check the ignore lists |
+| Welcome: join, leave, boost, role gained/lost; delay; delete after | Welcome & leave | 🟡 check boost and role messages |
+| Join roles: delay, wait for rules screening, bot roles, user roles, sync to everyone | Autoroles | 🟡 check |
+| Role connections (role X if has A and/or not B) | — | ❌ |
+| Social notifications (YouTube, Twitch) | — | ❌ (not moderation) |
+| Custom branding (your own bot) | — | ❌ |
+
+## What to build next, by value
+
+1. Channel lock/unlock/lockall and setslowmode.
+2. User reports (`/report`, a message context menu, accept/ignore buttons).
+3. Mass actions: massban, nameban and timeban for raids.
+4. Case moderator notes, `setproof`, and the user's recent messages kept with the case.
+5. Automod: channel spam, characters, polls, special channels; several conditions per module; report/role/DM actions.
+6. Immune roles per type, default reason and duration per type, review modal (`-r`).
+7. Join guard additions: creation date, guild tags, unverified bots, and actions with role, DM or report.
+8. Per command: cooldown, auto delete, ephemeral; error messages on or off.

@@ -30,6 +30,15 @@ npm run docker:logs
 
 The website is on http://localhost:3000. The bot and the website are one Next.js app: the bot starts with the server, from `src/instrumentation.ts`.
 
+### Trying the dashboard without Discord
+
+```bash
+docker compose up -d postgres redis
+npm run dev:demo
+```
+
+This starts only the website, with a made-up server called Cozy Corner. It has sample staff, a ladder, cases, support messages and a music blacklist, and they are made again each time it starts. Open http://localhost:3000/demo to choose who you are: the owner, a team member, a moderator or a helper. Saving goes to your local database. Anything that would send to Discord fails, because the bot is off. The demo never runs in production.
+
 | Folder | What is in it |
 | --- | --- |
 | `src/systems` | One folder for each system, like tickets, levels or music, with everything about it |

@@ -5,6 +5,7 @@
 import { prisma } from '@/lib/database/prisma'
 import { cacheDelete, cacheGet, cacheSet } from '@/lib/database/redis'
 import { accountUrl } from '@/lib/site/urls'
+import { demoGuilds, isDemo } from '@/lib/demo/demo'
 
 const LINKED_TTL = 10 * 60
 /** Short, so someone who just connected isn't told otherwise for long. */
@@ -165,6 +166,8 @@ async function stored(by: LookupBy): Promise<LinkedAccount> {
 }
 
 async function find(by: LookupBy, fresh: boolean) {
+  // The demo's accounts exist only here.
+  if (isDemo()) return { account: await stored(by).catch(() => null), signedOut: false }
   if (!fresh) {
     const hit = await cacheGet<LinkedAccount | null>(cacheKey(by))
     if (hit !== undefined) return { account: hit, signedOut: false }
@@ -203,6 +206,7 @@ export function accountForUser(userId: string, { fresh = false } = {}) {
  * have to reconnect their account.
  */
 export async function guildsForUser(userId: string, { fresh = false } = {}): Promise<UserGuild[] | null> {
+  if (isDemo()) return demoGuilds(userId)
   const key = guildsKey(userId)
   if (!fresh) {
     const hit = await cacheGet<UserGuild[]>(key)
