@@ -7,8 +7,8 @@ import { fieldsOf, useForm, type Fields } from '@/website/dashboard/form'
 import { MessageEditor } from '@/website/dashboard/message-editor'
 import { Intro, type FeatureProps } from '@/website/dashboard/tab'
 import { checks, columns, fieldLabel, Pick, PickMany, row, stack, Status, text, title, useAction, type Option } from '@/website/dashboard/ui'
-import { exportCases, findCases, pardonCase, removeCase, setCaseDuration, setCaseReason, updateCommandRules, updateModSettings } from './actions'
-import { AUTOMOD_MODULES, CASE_TYPE_KEYS, CASE_TYPES, spellDuration, type AutomodActions, type AutomodModule, type CaseQuery, type CaseView, type CommandRuleView, type DmKind, type ModSettings } from './types'
+import { exportCases, findCases, findReports, handleReport, noteCase, pardonCase, removeCase, setCaseDuration, setCaseProof, setCaseReason, updateCommandRules, updateModSettings } from './actions'
+import { AUTOMOD_MODULES, automodActions, CASE_TYPE_KEYS, CASE_TYPES, PUNISHMENTS, SPECIAL_KINDS, spellDuration, type AutomodActions, type AutomodModule, type CaseQuery, type CaseView, type CommandRuleView, type DmKind, type ModSettings, type ReportView, type SpecialKind } from './types'
 
 const DM_KINDS: DmKind[] = ['warn', 'mute', 'unmute', 'kick', 'softban', 'tempban', 'ban', 'unban']
 const STATUS: Record<CaseView['status'], string> = { active: 'Active', expired: 'Over', pardoned: 'Pardoned', pending: 'Waiting for approval', denied: 'Denied' }
@@ -33,6 +33,8 @@ function CaseCard({ c, serverId, may, onChanged }: { c: CaseView; serverId: stri
   const [reason, setReason] = useState(c.reason)
   const [pardonWhy, setPardonWhy] = useState('')
   const [length, setLength] = useState(Math.round((c.duration ?? 3600) / 60))
+  const [note, setNote] = useState('')
+  const [proof, setProofText] = useState(c.proof)
   const { pending, result, run } = useAction()
   const act = (f: () => ReturnType<typeof pardonCase>) => run(async () => {
     const r = await f()
@@ -46,7 +48,7 @@ function CaseCard({ c, serverId, may, onChanged }: { c: CaseView; serverId: stri
         <Badge variant={c.type === 'ban' || c.type === 'tempban' || c.type === 'kick' || c.type === 'softban' ? undefined : 'outline'}>{CASE_TYPES[c.type]}</Badge>
         <Entry name={`${c.userName}`} minWidth={160}>{c.userId}</Entry>
         <span style={{ ...text, flex: 1, minWidth: 160 }}>{c.reason || <i>No reason</i>}</span>
-        <span style={text}>by {c.moderatorName}{c.auto ? ` (${c.auto === 'rule' ? 'rule' : c.auto === 'manual' ? 'in Discord' : c.auto.replace('automod:', 'automod: ')})` : ''}</span>
+        <span style={text}>by {c.moderatorName}{c.auto ? ` (${c.auto === 'rule' ? 'rule' : c.auto === 'manual' ? 'in Discord' : c.auto === 'joinguard' ? 'join guard' : c.auto.replace('automod:', 'automod: ')})` : ''}</span>
         <span style={text}>{when(c.createdAt)}</span>
         {c.status !== 'active' && <Badge variant="outline">{STATUS[c.status]}</Badge>}
         {c.appealStatus === 'open' && <Badge>Appealed</Badge>}
@@ -67,7 +69,35 @@ function CaseCard({ c, serverId, may, onChanged }: { c: CaseView; serverId: stri
               {c.evidence.attachments?.map((u) => <div key={u}><a style={{ ...text, color: 'var(--text-gold)' }} href={u} target="_blank" rel="noreferrer">{u.split('/').pop()?.split('?')[0]}</a></div>)}
             </div>
           )}
+          {c.evidence.verified && <p style={text}>The evidence is their last message, saved by the bot.</p>}
+          {c.proof && <div><div style={fieldLabel}>Proof</div><p style={{ ...text, whiteSpace: 'pre-wrap' }}>{c.proof.split('\n').map((l) => /^https?:\/\//.test(l) ? <a key={l} href={l} target="_blank" rel="noreferrer" style={{ color: 'var(--text-gold)', display: 'block' }}>{l}</a> : <span key={l} style={{ display: 'block' }}>{l}</span>)}</p></div>}
+          {c.history.length > 0 && (
+            <details>
+              <summary style={fieldLabel}>Their last messages ({c.history.length})</summary>
+              <div style={{ ...stack, gap: 4, marginTop: 8 }}>
+                {c.history.map((m, i) => <p key={i} style={{ ...text, margin: 0 }}><span style={{ opacity: 0.6 }}>{when(m.at)}{m.deleted ? ' · deleted' : ''}</span> {m.content}</p>)}
+              </div>
+            </details>
+          )}
+          {c.notes.length > 0 && (
+            <div>
+              <div style={fieldLabel}>Notes</div>
+              {c.notes.map((n, i) => <p key={i} style={{ ...text, margin: '4px 0' }}><b>{n.byName}</b> <span style={{ opacity: 0.6 }}>{when(n.at)}</span><br />{n.text}</p>)}
+            </div>
+          )}
           {c.appeal && <div><div style={fieldLabel}>Appeal</div><p style={{ ...text, whiteSpace: 'pre-wrap' }}>{c.appeal}</p></div>}
+          {may.note && (
+            <>
+              <div style={row}>
+                <Input label="Add a note" value={note} maxLength={500} disabled={pending} onChange={(e) => setNote(e.target.value)} style={{ minWidth: 280 }} />
+                <Button size="sm" disabled={pending || !note.trim()} onClick={() => act(async () => { const r = await noteCase(serverId, c.number, note); if (r.ok) setNote(''); return r })}>Add note</Button>
+              </div>
+              <div style={row}>
+                <Input label="Proof" placeholder="A link to a screenshot or message" value={proof} maxLength={1000} disabled={pending} onChange={(e) => setProofText(e.target.value)} style={{ minWidth: 280 }} />
+                <Button size="sm" disabled={pending || proof === c.proof} onClick={() => act(() => setCaseProof(serverId, c.number, proof))}>Save proof</Button>
+              </div>
+            </>
+          )}
           {may.editReason && (
             <div style={row}>
               <Input label="Reason" value={reason} maxLength={1000} disabled={pending} onChange={(e) => setReason(e.target.value)} style={{ minWidth: 280 }} />
@@ -95,6 +125,7 @@ function CaseCard({ c, serverId, may, onChanged }: { c: CaseView; serverId: stri
 }
 
 export interface CasePowers {
+  note: boolean
   pardon: boolean
   extend: boolean
   editReason: boolean
@@ -166,11 +197,96 @@ function PremiumNote({ premium }: { premium: boolean }) {
   return premium ? null : <Note tone="warning">Automod needs Tutla Premium for this server. An admin with premium can turn it on in Settings.</Note>
 }
 
-export function ModCases({ serverId, admin, staff }: FeatureProps) {
+export function ModCases({ serverId, admin }: FeatureProps) {
   return (
     <div style={stack}>
       <Intro>Every warning, mute, kick, ban and note is a case with a number. Search them, open one to see its evidence, and pardon or change it.</Intro>
-      <CasesBrowser serverId={serverId} may={{ pardon: true, extend: true, editReason: true, delete: admin }} />
+      <CasesBrowser serverId={serverId} may={{ note: true, pardon: true, extend: true, editReason: true, delete: admin }} />
+    </div>
+  )
+}
+
+// ── reports ─────────────────────────────────────────────────────────────────
+
+const REPORT_STATUS: Record<ReportView['status'], string> = { open: 'Open', accepted: 'Accepted', ignored: 'Ignored' }
+
+/** Reports of members, for admins and for staff who handle them. */
+export function ReportsBrowser({ serverId }: { serverId: string }) {
+  const [status, setStatus] = useState('open')
+  const [page, setPage] = useState(0)
+  const [data, setData] = useState<{ reports: ReportView[]; total: number } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const { pending, result, run } = useAction()
+  const load = useCallback(async () => {
+    const r = await findReports(serverId, status, page)
+    if (r.ok) {
+      setData(r.data)
+      setError(null)
+    } else setError(r.error)
+  }, [serverId, status, page])
+  useEffect(() => {
+    // Loading the reports from the server is the point of this effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load()
+  }, [load])
+  const answer = (id: number, action: string) => run(async () => {
+    const r = await handleReport(serverId, id, action)
+    if (r.ok) void load()
+    return r
+  })
+  const pages = data ? Math.max(1, Math.ceil(data.total / 25)) : 1
+  return (
+    <div style={stack}>
+      <div style={row}>
+        <Select label="Show" value={status} options={[{ value: 'open', label: 'Open' }, { value: 'accepted', label: 'Accepted' }, { value: 'ignored', label: 'Ignored' }, { value: '', label: 'All' }]} onChange={(e) => { setStatus(e.target.value); setPage(0) }} />
+        {data && <span style={text}>{data.total.toLocaleString('en')} report{data.total === 1 ? '' : 's'}</span>}
+      </div>
+      {error && <Note tone="error">{error}</Note>}
+      <Status result={result} done="Done" />
+      {data && data.reports.length === 0 && <EmptyState>No reports.</EmptyState>}
+      {data?.reports.map((r) => (
+        <Panel key={r.id} style={stack}>
+          <div style={row}>
+            <span style={{ ...title, minWidth: 56 }}>#{r.id}</span>
+            <Entry name={r.userName} minWidth={160}>{r.userId}</Entry>
+            <span style={{ ...text, flex: 1, minWidth: 160 }}>{r.reason || <i>No reason</i>}</span>
+            <span style={text}>by {r.reporterName}</span>
+            <span style={text}>{when(r.createdAt)}</span>
+            {r.status !== 'open' && <Badge variant="outline">{REPORT_STATUS[r.status]}</Badge>}
+          </div>
+          {r.content && <blockquote style={{ ...text, borderLeft: '3px solid var(--border-1)', paddingLeft: 10, margin: 0, whiteSpace: 'pre-wrap' }}>{r.content}</blockquote>}
+          {r.messageUrl && <a style={{ ...text, color: 'var(--text-gold)' }} href={r.messageUrl} target="_blank" rel="noreferrer">The message</a>}
+          {r.status === 'open' && (
+            <div style={row}>
+              <Button size="sm" disabled={pending} onClick={() => answer(r.id, 'warn')}>Warn</Button>
+              <Button size="sm" variant="ghost" disabled={pending} onClick={() => answer(r.id, 'mute')}>Mute</Button>
+              <Button size="sm" variant="danger" disabled={pending} onClick={() => answer(r.id, 'ban')}>Ban</Button>
+              <Button size="sm" variant="ghost" disabled={pending} onClick={() => answer(r.id, 'accept')}>Accept</Button>
+              <Button size="sm" variant="ghost" disabled={pending} onClick={() => answer(r.id, 'ignore')}>Ignore</Button>
+            </div>
+          )}
+        </Panel>
+      ))}
+      {pages > 1 && (
+        <div style={row}>
+          <Button size="sm" variant="ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</Button>
+          <span style={text}>Page {page + 1} of {pages}</span>
+          <Button size="sm" variant="ghost" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>Older</Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function ModReports({ serverId, moderation }: FeatureProps) {
+  return (
+    <div style={stack}>
+      <Intro>
+        Members report someone with <code>{moderation.prefix}report @member why</code>, or with <b>Apps → Report message</b> on a message. Reports go to the channel set in
+        Moderation settings, where staff act on them with buttons, or here.
+      </Intro>
+      {!moderation.settings.reports.enabled && <Note tone="warning">Reports are off. Turn them on in Moderation settings.</Note>}
+      <ReportsBrowser serverId={serverId} />
     </div>
   )
 }
@@ -212,13 +328,77 @@ export function ModSettingsTab({ serverId, moderation, staff, channels, roles, a
           <Input label="Days a warning counts" hint="0: they always count." type="number" min={0} max={3650} {...f.number('warnExpiryDays')} />
           <Select label="Messages to delete when banning" value={String(value.deleteDays)} disabled={disabled} options={[0, 1, 2, 3, 7].map((d) => ({ value: String(d), label: d ? `The last ${d} day${d === 1 ? '' : 's'}` : 'None' }))} onChange={(e) => set({ deleteDays: Number(e.target.value) })} />
         </div>
-        <PickMany label="Protected roles" hint="Members with these roles can't be punished with the bot." value={value.protectedRoleIds} options={allRoles} disabled={disabled} onChange={(protectedRoleIds) => set({ protectedRoleIds })} />
+        <PickMany label="Protected roles" hint="Members with these roles can't be punished with the bot at all." value={value.protectedRoleIds} options={allRoles} disabled={disabled} onChange={(protectedRoleIds) => set({ protectedRoleIds })} />
         <div style={checks}>
-          <Checkbox label="A reason is needed" {...f.check('requireReason')} />
+          <Checkbox label="A reason is always needed" {...f.check('requireReason')} />
           <Checkbox label="Say in the channel what was done" {...f.check('publicReply')} />
           <Checkbox label="Delete the text command" {...f.check('deleteCommand')} />
           <Checkbox label="Make cases for what is done in Discord itself" hint="Bans, kicks and timeouts without the bot." {...f.check('trackManual')} />
+          <Checkbox label="Use the role order" hint="Moderators can only punish members below their highest role." {...f.check('useHierarchy')} />
+          <Checkbox label="Delete the message a case is about" hint="The message replied to, after punishing." {...f.check('deleteProof')} />
+          <Checkbox label="Say when a mute or ban ends" hint="In the channel for cases." {...f.check('logExpired')} />
         </div>
+        <div style={checks}>
+          <Checkbox label="Save their last messages with each case" hint="The last 5 in each channel. Their last message is the evidence when the moderator gives none." checked={value.history.keep} disabled={disabled} onChange={(e) => set({ history: { ...value.history, keep: e.target.checked } })} />
+          {value.history.keep && <Checkbox label="Also what they deleted in the last 30 minutes" checked={value.history.deleted} disabled={disabled} onChange={(e) => set({ history: { ...value.history, deleted: e.target.checked } })} />}
+          <Checkbox label="Tell members who punished them" checked={value.privacy.showModerator} disabled={disabled} onChange={(e) => set({ privacy: { ...value.privacy, showModerator: e.target.checked } })} />
+          <Checkbox label="Show members the evidence and proof" checked={value.privacy.showEvidence} disabled={disabled} onChange={(e) => set({ privacy: { ...value.privacy, showEvidence: e.target.checked } })} />
+        </div>
+      </Panel>
+
+      <Panel style={stack}>
+        <h3 style={title}>Each kind of punishment</h3>
+        <p style={text}>A default reason and length for when the moderator gives none, roles that can&apos;t get it, and whether moderators check it in a form first. Anyone can also add <code>-r</code> after a text command to check it first.</p>
+        {PUNISHMENTS.map((t) => {
+          const pt = value.perType[t]
+          const setT = (c: Partial<typeof pt>) => set({ perType: { ...value.perType, [t]: { ...pt, ...c } } })
+          return (
+            <details key={t}>
+              <summary style={{ ...fieldLabel, cursor: 'pointer' }}>{CASE_TYPES[t]}{pt.reason ? ` · "${pt.reason}"` : ''}{pt.immune.length ? ` · ${pt.immune.length} immune role${pt.immune.length === 1 ? '' : 's'}` : ''}{pt.review ? ' · checked first' : ''}</summary>
+              <div style={{ ...stack, marginTop: 10 }}>
+                <div style={columns(200)}>
+                  <Input label="Default reason" maxLength={500} value={pt.reason} disabled={disabled} onChange={(e) => setT({ reason: e.target.value })} />
+                  {(t === 'mute' || t === 'tempban') && <Duration label="Default length" hint="0: the general default." value={pt.minutes} onChange={(minutes) => setT({ minutes })} base="minute" units={['minute', 'hour', 'day']} disabled={disabled} />}
+                </div>
+                <PickMany label="Roles that can't get this" value={pt.immune} options={allRoles} disabled={disabled} onChange={(immune) => setT({ immune })} />
+                <div style={checks}>
+                  <Checkbox label="A reason is needed" checked={pt.forceReason} disabled={disabled} onChange={(e) => setT({ forceReason: e.target.checked })} />
+                  <Checkbox label="Check it in a form first" checked={pt.review} disabled={disabled} onChange={(e) => setT({ review: e.target.checked })} />
+                </div>
+              </div>
+            </details>
+          )
+        })}
+      </Panel>
+
+      <Panel style={stack}>
+        <h3 style={title}>Locking channels</h3>
+        <p style={text}><code>{p}lock</code>, <code>{p}unlock</code>, <code>{p}lockall</code>, <code>{p}unlockall</code> and <code>{p}slowmode 10s</code>, or <code>/mod channel</code>. Staff need the staff permission to lock channels.</p>
+        <div style={columns()}>
+          <PickMany label="Roles that can't talk in a locked channel" hint="Empty: @everyone." value={value.lock.roleIds} options={allRoles} disabled={disabled} onChange={(roleIds) => set({ lock: { ...value.lock, roleIds } })} />
+          <PickMany label="Channels lockall locks" hint="Empty: every text channel." value={value.lock.channelIds} options={channels} disabled={disabled} onChange={(channelIds) => set({ lock: { ...value.lock, channelIds } })} />
+        </div>
+        <div style={checks}>
+          <Checkbox label="Also threads" checked={value.lock.threads} disabled={disabled} onChange={(e) => set({ lock: { ...value.lock, threads: e.target.checked } })} />
+          <Checkbox label="Also reactions" checked={value.lock.reactions} disabled={disabled} onChange={(e) => set({ lock: { ...value.lock, reactions: e.target.checked } })} />
+        </div>
+        <div style={columns()}>
+          <Input label="Said when locked" hint="${reason} and ${moderator} work. Empty: nothing." maxLength={1000} value={value.lock.lockMessage} disabled={disabled} onChange={(e) => set({ lock: { ...value.lock, lockMessage: e.target.value } })} />
+          <Input label="Said when unlocked" maxLength={1000} value={value.lock.unlockMessage} disabled={disabled} onChange={(e) => set({ lock: { ...value.lock, unlockMessage: e.target.value } })} />
+        </div>
+      </Panel>
+
+      <Panel style={stack}>
+        <h3 style={title}>Reports</h3>
+        <p style={text}>Members report with <code>{p}report @member why</code>, or with <b>Apps → Report message</b> and <b>Apps → Report member</b>. Staff act on them with buttons.</p>
+        <Checkbox label="On" checked={value.reports.enabled} disabled={disabled} onChange={(e) => set({ reports: { ...value.reports, enabled: e.target.checked } })} />
+        <div style={columns()}>
+          <Pick label="Reports go to" value={value.reports.channelId ?? ''} disabled={disabled} options={channels} none="Choose a channel" onChange={(v) => set({ reports: { ...value.reports, channelId: v || null } })} />
+          <Pick label="Ping this role" value={value.reports.pingRoleId ?? ''} disabled={disabled} options={allRoles} none="Nobody" onChange={(v) => set({ reports: { ...value.reports, pingRoleId: v || null } })} />
+          <Input label="Seconds between reports of a member" type="number" min={0} max={86400} value={value.reports.cooldownSeconds} disabled={disabled} onChange={(e) => set({ reports: { ...value.reports, cooldownSeconds: Number(e.target.value) } })} />
+        </div>
+        <Checkbox label="Thank the reporter when staff handle it" checked={value.reports.dmReporter} disabled={disabled} onChange={(e) => set({ reports: { ...value.reports, dmReporter: e.target.checked } })} />
+        <Words label="Members who may not report" hint={`Discord user IDs. Also with ${p}reportblock @member.`} value={value.reports.blocked} disabled={disabled} onChange={(blocked) => set({ reports: { ...value.reports, blocked } })} />
       </Panel>
 
       <Panel style={stack}>
@@ -276,23 +456,30 @@ export function ModSettingsTab({ serverId, moderation, staff, channels, roles, a
 
 // ── automod ─────────────────────────────────────────────────────────────────
 
-function Actions({ value, onChange, disabled }: { value: AutomodActions; onChange: (v: AutomodActions) => void; disabled: boolean }) {
+function Actions({ value, onChange, disabled, roles }: { value: AutomodActions; onChange: (v: AutomodActions) => void; disabled: boolean; roles: Option[] }) {
   const a = fieldsOf(value, (c) => onChange({ ...value, ...c }), disabled)
   return (
-    <div style={{ ...row, alignItems: 'end' }}>
-      <div style={checks}>
-        <Checkbox label="Delete it" {...a.check('delete')} />
-        <Checkbox label="Tell them" {...a.check('notify')} />
-        <Checkbox label="Warn" {...a.check('warn')} />
-        <Checkbox label="Kick" {...a.check('kick')} />
-        <Checkbox label="Ban" {...a.check('ban')} />
+    <div style={stack}>
+      <div style={{ ...row, alignItems: 'end' }}>
+        <div style={checks}>
+          <Checkbox label="Delete it" {...a.check('delete')} />
+          <Checkbox label="Tell them" {...a.check('notify')} />
+          <Checkbox label="Warn" {...a.check('warn')} />
+          <Checkbox label="Kick" {...a.check('kick')} />
+          <Checkbox label="Ban" {...a.check('ban')} />
+          <Checkbox label="Report to staff" {...a.check('report')} />
+        </div>
+        <Input label="Minutes of mute" hint="0: none" type="number" min={0} max={40320} {...a.number('mute')} />
       </div>
-      <Input label="Minutes of mute" hint="0: none" type="number" min={0} max={40320} {...a.number('mute')} />
+      <div style={columns(200)}>
+        <Pick label="Give a role" {...a.pick('roleId')} options={roles} none="No role" />
+        <Input label="Send them a message" hint="${server.name} and ${rule} work. Empty: none." maxLength={1000} {...a.text('dm')} />
+      </div>
     </div>
   )
 }
 
-function Module({ k, value, set, allRoles, allChannels, disabled, children }: { k: AutomodModule; value: ModSettings['automod']; set: (v: ModSettings['automod']) => void; allRoles: Option[]; allChannels: Option[]; disabled: boolean; children?: (f: Fields<ModSettings['automod'][AutomodModule]>) => React.ReactNode }) {
+function Module({ k, value, set, roles, allRoles, allChannels, disabled, children }: { k: AutomodModule; value: ModSettings['automod']; set: (v: ModSettings['automod']) => void; roles: Option[]; allRoles: Option[]; allChannels: Option[]; disabled: boolean; children?: (f: Fields<ModSettings['automod'][AutomodModule]>) => React.ReactNode }) {
   const m = value[k]
   const f = fieldsOf(m, (c) => set({ ...value, [k]: { ...m, ...c } }), disabled)
   return (
@@ -304,7 +491,23 @@ function Module({ k, value, set, allRoles, allChannels, disabled, children }: { 
       {m.enabled && (
         <>
           {children?.(f)}
-          <Actions value={m.actions} onChange={(actions) => f.set({ actions })} disabled={disabled} />
+          <Actions value={m.actions} onChange={(actions) => f.set({ actions })} disabled={disabled} roles={roles} />
+          <details>
+            <summary style={fieldLabel}>Stronger when caught again{m.steps.length ? ` (${m.steps.length})` : ''}</summary>
+            <div style={{ marginTop: 10 }}>
+              <Rows title="Steps" value={m.steps} onChange={(steps) => f.set({ steps })} blank={() => ({ times: 3, minutes: 10, actions: automodActions({ mute: 30 }) })} add="Add a step" max={5} disabled={disabled}>
+                {(st, sf) => (
+                  <div style={stack}>
+                    <div style={columns(160)}>
+                      <Input label="Caught this many times" type="number" min={2} max={100} {...sf.number('times')} />
+                      <Input label="In minutes" type="number" min={1} max={1440} {...sf.number('minutes')} />
+                    </div>
+                    <Actions value={st.actions} onChange={(actions) => sf.set({ actions })} disabled={disabled} roles={roles} />
+                  </div>
+                )}
+              </Rows>
+            </div>
+          </details>
           <details>
             <summary style={fieldLabel}>Not for</summary>
             <div style={{ ...columns(), marginTop: 10 }}>
@@ -318,7 +521,7 @@ function Module({ k, value, set, allRoles, allChannels, disabled, children }: { 
   )
 }
 
-export function AutomodTab({ serverId, moderation, staff, channels, allRoles, allChannels, admin }: FeatureProps) {
+export function AutomodTab({ serverId, moderation, staff, channels, roles, allRoles, allChannels, admin }: FeatureProps) {
   const form = useModForm(serverId, moderation.settings)
   const { value, set } = form
   const disabled = form.pending || staff.locked || !admin
@@ -328,7 +531,7 @@ export function AutomodTab({ serverId, moderation, staff, channels, allRoles, al
   const num = <K extends AutomodModule>(k: K, key: keyof ModSettings['automod'][K] & string, label: string, min: number, max: number) => (
     <Input label={label} type="number" min={min} max={max} disabled={disabled} value={Number(a[k][key])} onChange={(e) => setA({ ...a, [k]: { ...a[k], [key]: Number(e.target.value) } })} />
   )
-  const common = { value: a, set: setA, allRoles, allChannels, disabled }
+  const common = { value: a, set: setA, roles, allRoles, allChannels, disabled }
   const setPart = (c: Partial<ModSettings['automod']>) => setA({ ...a, ...c })
   const raid = part(a, setPart, 'raid', disabled)
   const disc = part(a, setPart, 'discord', disabled)
@@ -356,7 +559,37 @@ export function AutomodTab({ serverId, moderation, staff, channels, allRoles, al
         )}
       </Module>
       <Module k="zalgo" {...common} />
-      <Module k="words" {...common}>{() => <Words label="Words and phrases" hint="Whole words, in any case, also with accents." value={a.words.words} disabled={disabled} onChange={(words) => setA({ ...a, words: { ...a.words, words } })} />}</Module>
+      <Module k="words" {...common}>
+        {() => (
+          <>
+            <Words label="Words and phrases" hint="Whole words, in any case, also with accents." value={a.words.words} disabled={disabled} onChange={(words) => setA({ ...a, words: { ...a.words, words } })} />
+            <Rows title="Word groups, each with what happens" value={a.words.groups} onChange={(groups) => setA({ ...a, words: { ...a.words, groups } })} blank={() => ({ name: '', words: [], actions: automodActions() })} add="Add a group" max={20} disabled={disabled}>
+              {(g, gf) => (
+                <div style={stack}>
+                  <Input label="Name" maxLength={50} {...gf.text('name')} />
+                  <Words label="Words" value={g.words} disabled={disabled} onChange={(words) => gf.set({ words })} />
+                  <Actions value={g.actions} onChange={(actions) => gf.set({ actions })} disabled={disabled} roles={roles} />
+                </div>
+              )}
+            </Rows>
+          </>
+        )}
+      </Module>
+      <Module k="channelSpam" {...common}>{() => <div style={columns(160)}>{num('channelSpam', 'channels', 'In this many channels', 2, 20)}{num('channelSpam', 'seconds', 'In seconds', 1, 300)}</div>}</Module>
+      <Module k="characters" {...common}>{() => <div style={columns(160)}>{num('characters', 'max', 'Most characters', 10, 4000)}</div>}</Module>
+      <Module k="polls" {...common} />
+      <Module k="special" {...common}>
+        {() => (
+          <Rows title="Channels" value={a.special.channels} onChange={(list) => setA({ ...a, special: { ...a.special, channels: list } })} blank={() => ({ channelId: '', allow: ['images'] as SpecialKind[] })} add="Add a channel" max={50} disabled={disabled}>
+            {(c, cf) => (
+              <div style={columns(200)}>
+                <Pick label="Channel" {...cf.pick('channelId')} options={allChannels} none="Choose a channel" />
+                <PickMany label="Only allows" value={c.allow} options={Object.entries(SPECIAL_KINDS).map(([value, label]) => ({ value, label }))} disabled={disabled} onChange={(allow) => cf.set({ allow: allow as SpecialKind[] })} />
+              </div>
+            )}
+          </Rows>
+        )}
+      </Module>
 
       <Panel style={stack}>
         <div style={row}><Checkbox label="Raids" {...raid.check('enabled')} /><span style={text}>Many accounts joining at once</span></div>
@@ -412,7 +645,7 @@ export function CommandsTab({ serverId, moderation, staff, allRoles, allChannels
         all of them. The most exact rule counts. People who manage the server may always use every command.
       </Intro>
       <Panel style={stack}>
-        <Rows title="Rules" value={rules.value.rules} onChange={(next) => rules.set({ rules: next })} blank={() => ({ command: '', allowRoles: [], denyRoles: [], allowChannels: [], denyChannels: [], versions: 'both' as const })} add="Add a rule" max={50} disabled={disabled}>
+        <Rows title="Rules" value={rules.value.rules} onChange={(next) => rules.set({ rules: next })} blank={() => ({ command: '', allowRoles: [], denyRoles: [], allowChannels: [], denyChannels: [], versions: 'both' as const, cooldown: 0, ephemeral: false, deleteInput: null, deleteOutput: null })} add="Add a rule" max={50} disabled={disabled}>
           {(r, f) => (
             <>
               <div style={columns(200)}>
@@ -425,6 +658,14 @@ export function CommandsTab({ serverId, moderation, staff, allRoles, allChannels
                   <PickMany label="Not for these roles" value={r.denyRoles} options={allRoles} disabled={disabled} onChange={(denyRoles) => f.set({ denyRoles })} />
                   <PickMany label="Only in these channels" value={r.allowChannels} options={allChannels} disabled={disabled} onChange={(allowChannels) => f.set({ allowChannels })} />
                   <PickMany label="Not in these channels" value={r.denyChannels} options={allChannels} disabled={disabled} onChange={(denyChannels) => f.set({ denyChannels })} />
+                </div>
+              )}
+              {r.versions !== 'off' && (
+                <div style={{ ...row, alignItems: 'end' }}>
+                  <Input label="Cooldown in seconds" hint="0: none" type="number" min={0} max={86400} {...f.number('cooldown')} />
+                  <Input label="Delete the text command after seconds" hint="Empty: never" type="number" min={0} max={3600} value={r.deleteInput ?? ''} disabled={disabled} onChange={(e) => f.set({ deleteInput: e.target.value === '' ? null : Number(e.target.value) })} />
+                  <Input label="Delete the answer after seconds" hint="Empty: never" type="number" min={1} max={3600} value={r.deleteOutput ?? ''} disabled={disabled} onChange={(e) => f.set({ deleteOutput: e.target.value === '' ? null : Number(e.target.value) })} />
+                  <Checkbox label="Only they see the answer" hint="Slash commands." {...f.check('ephemeral')} />
                 </div>
               )}
             </>
@@ -443,6 +684,17 @@ export function CommandsTab({ serverId, moderation, staff, allRoles, allChannels
           {Object.entries(al).filter(([, n]) => n.length).map(([c, n]) => <Badge key={c} variant="outline">{p}{c}: {n.join(', ')}</Badge>)}
         </div>
         {!staff.locked && admin && <SaveRow label="Save names" form={aliases} />}
+      </Panel>
+      <Panel style={stack}>
+        <h3 style={title}>Errors of text commands</h3>
+        <p style={text}>Which mistakes text commands answer. Slash commands always answer, because Discord needs it.</p>
+        <div style={checks}>
+          <Checkbox label="The command doesn't exist" checked={aliases.value.errors.notFound} disabled={disabled} onChange={(e) => aliases.set({ errors: { ...aliases.value.errors, notFound: e.target.checked } })} />
+          <Checkbox label="It was used the wrong way" checked={aliases.value.errors.wrongUsage} disabled={disabled} onChange={(e) => aliases.set({ errors: { ...aliases.value.errors, wrongUsage: e.target.checked } })} />
+          <Checkbox label="They may not use it" checked={aliases.value.errors.noPermission} disabled={disabled} onChange={(e) => aliases.set({ errors: { ...aliases.value.errors, noPermission: e.target.checked } })} />
+          <Checkbox label="It is off in that channel" checked={aliases.value.errors.disabled} disabled={disabled} onChange={(e) => aliases.set({ errors: { ...aliases.value.errors, disabled: e.target.checked } })} />
+        </div>
+        {!staff.locked && admin && <SaveRow label="Save errors" form={aliases} />}
       </Panel>
     </div>
   )

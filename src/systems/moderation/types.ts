@@ -31,6 +31,32 @@ export interface AutomodActions {
   ban: boolean
   /** Tell them in the channel, for a few seconds. */
   notify: boolean
+  /** Send it to the reports channel for staff. */
+  report: boolean
+  /** Give this role. */
+  roleId: string | null
+  /** Send them this direct message. Empty: none. */
+  dm: string
+}
+
+/** Stronger actions when a module catches someone again: the highest step reached counts. */
+export interface AutomodStep {
+  /** Caught this many times by the module... */
+  times: number
+  /** ...within this many minutes... */
+  minutes: number
+  /** ...does this instead. */
+  actions: AutomodActions
+}
+
+/** What may be posted in a channel that only allows some things. */
+export type SpecialKind = 'text' | 'images' | 'videos' | 'files' | 'links' | 'emojis' | 'stickers'
+export const SPECIAL_KINDS: Record<SpecialKind, string> = { text: 'Text', images: 'Images', videos: 'Videos', files: 'Other files', links: 'Links', emojis: 'Emojis', stickers: 'Stickers' }
+
+export interface WordGroup {
+  name: string
+  words: string[]
+  actions: AutomodActions
 }
 
 export interface AutomodBase {
@@ -38,6 +64,7 @@ export interface AutomodBase {
   exemptRoles: string[]
   exemptChannels: string[]
   actions: AutomodActions
+  steps: AutomodStep[]
 }
 
 export interface AutomodSettings {
@@ -51,7 +78,11 @@ export interface AutomodSettings {
   zalgo: AutomodBase
   newlines: AutomodBase & { max: number }
   attachments: AutomodBase & { max: number; seconds: number }
-  words: AutomodBase & { words: string[] }
+  words: AutomodBase & { words: string[]; groups: WordGroup[] }
+  channelSpam: AutomodBase & { channels: number; seconds: number }
+  characters: AutomodBase & { max: number }
+  polls: AutomodBase
+  special: AutomodBase & { channels: { channelId: string; allow: SpecialKind[] }[] }
   /** Many people joining at once. */
   raid: { enabled: boolean; joins: number; seconds: number; action: 'alert' | 'kick' | 'ban' | 'timeout'; alertChannelId: string | null; minutes: number }
   /** When Discord's own AutoMod blocks something, also do this. */
@@ -73,6 +104,10 @@ export const AUTOMOD_MODULES: Record<AutomodModule, { label: string; description
   newlines: { label: 'Walls of text', description: 'Too many lines in one message' },
   attachments: { label: 'File spam', description: 'Many files in a short time' },
   words: { label: 'Words', description: 'Words that aren\'t allowed' },
+  channelSpam: { label: 'Channel spam', description: 'The same message in many channels' },
+  characters: { label: 'Long messages', description: 'Messages with too many characters' },
+  polls: { label: 'Polls', description: 'Discord polls' },
+  special: { label: 'Special channels', description: 'Channels that only allow some things, like images' },
 }
 
 export type DmKind = Exclude<CaseType, 'note'>
@@ -116,10 +151,66 @@ export interface ModSettings {
   /** Text command names with more names: { warn: ["w"] }. */
   aliases: Record<string, string[]>
   automod: AutomodSettings
+  /** Defaults, immune roles and review for each kind of punishment. */
+  perType: Record<Punishment, PerType>
+  /** Moderators can only punish members below their highest role. Off: only the immune roles count. */
+  useHierarchy: boolean
+  /** Delete the message a case is about, after punishing. */
+  deleteProof: boolean
+  /** Post in the case channel when a mute or ban ends by itself. */
+  logExpired: boolean
+  /** Keep the last messages of members, to save them with their cases. */
+  history: { keep: boolean; deleted: boolean }
+  /** What the member and the case channel are told. */
+  privacy: { showModerator: boolean; showEvidence: boolean }
+  lock: LockSettings
+  reports: ReportSettings
+  /** Which errors text commands answer with. Slash commands always answer. */
+  errors: { notFound: boolean; wrongUsage: boolean; noPermission: boolean; disabled: boolean }
 }
 
-const actions = (a: Partial<AutomodActions> = {}): AutomodActions => ({ delete: true, warn: false, mute: 0, kick: false, ban: false, notify: true, ...a })
-const base = (a?: Partial<AutomodActions>): AutomodBase => ({ enabled: false, exemptRoles: [], exemptChannels: [], actions: actions(a) })
+export interface PerType {
+  /** When the moderator gives none. */
+  reason: string
+  /** When the moderator gives no length, for mutes and temporary bans. 0: the general default. */
+  minutes: number
+  forceReason: boolean
+  /** Members with these roles can't get this. */
+  immune: string[]
+  /** Moderators check it in a form before it is done. */
+  review: boolean
+}
+
+export interface LockSettings {
+  /** Roles that lose the right to talk. Empty: @everyone. */
+  roleIds: string[]
+  /** What lockall locks. Empty: every text channel. */
+  channelIds: string[]
+  /** Also threads and reactions. */
+  threads: boolean
+  reactions: boolean
+  /** Said in the channel. Empty: nothing. */
+  lockMessage: string
+  unlockMessage: string
+}
+
+export interface ReportSettings {
+  enabled: boolean
+  channelId: string | null
+  /** Pinged with each report. */
+  pingRoleId: string | null
+  /** Tell the reporter when staff handle it. */
+  dmReporter: boolean
+  /** Seconds between reports of one member. */
+  cooldownSeconds: number
+  /** Members who may not report. */
+  blocked: string[]
+}
+
+export const automodActions = (a: Partial<AutomodActions> = {}): AutomodActions => ({ delete: true, warn: false, mute: 0, kick: false, ban: false, notify: true, report: false, roleId: null, dm: '', ...a })
+const actions = automodActions
+const base = (a?: Partial<AutomodActions>): AutomodBase => ({ enabled: false, exemptRoles: [], exemptChannels: [], actions: actions(a), steps: [] })
+const perType = (minutes = 0): PerType => ({ reason: '', minutes, forceReason: false, immune: [], review: false })
 
 const dm = (what: string, color: string) =>
   embedMessage({ title: `You were ${what} in \${server.name}`, description: 'Reason: ${case.reason || "none given"}\n${case.duration}\n${appeal}', color, footer: 'Case ${case.number}' })
@@ -174,11 +265,24 @@ export const DEFAULT_MOD_SETTINGS: ModSettings = {
     zalgo: base(),
     newlines: { ...base(), max: 15 },
     attachments: { ...base(), max: 5, seconds: 10 },
-    words: { ...base({ warn: true }), words: [] },
+    words: { ...base({ warn: true }), words: [], groups: [] },
+    channelSpam: { ...base({ mute: 10 }), channels: 3, seconds: 10 },
+    characters: { ...base(), max: 1500 },
+    polls: base(),
+    special: { ...base({ notify: true }), channels: [] },
     raid: { enabled: false, joins: 10, seconds: 10, action: 'alert', alertChannelId: null, minutes: 10 },
     discord: { enabled: false, action: 'note', duration: 10 },
     escalate: { enabled: false, count: 3, minutes: 10, action: 'mute', duration: 30 },
   },
+  perType: { warn: perType(), mute: perType(60), kick: perType(), softban: perType(), tempban: perType(1440), ban: perType() },
+  useHierarchy: true,
+  deleteProof: false,
+  logExpired: true,
+  history: { keep: true, deleted: true },
+  privacy: { showModerator: true, showEvidence: true },
+  lock: { roleIds: [], channelIds: [], threads: true, reactions: false, lockMessage: '🔒 This channel is locked. ${reason}', unlockMessage: '🔓 This channel is open again.' },
+  reports: { enabled: false, channelId: null, pingRoleId: null, dmReporter: true, cooldownSeconds: 60, blocked: [] },
+  errors: { notFound: false, wrongUsage: true, noPermission: true, disabled: true },
 }
 
 export function withModDefaults(raw: unknown): ModSettings {
@@ -207,6 +311,38 @@ export interface CaseView {
   pardonReason: string | null
   appealStatus: string | null
   appeal: string | null
+  proof: string
+  notes: CaseNote[]
+  history: HistoryMessage[]
+  createdAt: string
+}
+
+export interface CaseNote {
+  byId: string | null
+  byName: string
+  text: string
+  at: string
+}
+
+export interface HistoryMessage {
+  channelId: string
+  content: string
+  at: string
+  /** It was deleted before the case was made. */
+  deleted?: boolean
+}
+
+export interface ReportView {
+  id: number
+  reporterId: string
+  reporterName: string
+  userId: string
+  userName: string
+  reason: string
+  content: string
+  messageUrl: string | null
+  status: 'open' | 'accepted' | 'ignored'
+  handledBy: string | null
   createdAt: string
 }
 
@@ -214,6 +350,8 @@ export interface Evidence {
   content?: string
   attachments?: string[]
   messageUrl?: string
+  /** Taken from their last message by the bot, not chosen by the moderator. */
+  verified?: boolean
 }
 
 export interface CaseQuery {
@@ -248,6 +386,10 @@ export interface CommandRuleView {
   allowChannels: string[]
   denyChannels: string[]
   versions: 'both' | 'slash' | 'text' | 'off'
+  cooldown: number
+  ephemeral: boolean
+  deleteInput: number | null
+  deleteOutput: number | null
 }
 
 /** What the moderation tabs of the dashboard get. Cases are loaded when they are looked at. */
@@ -257,4 +399,5 @@ export interface ModData {
   /** The text commands there are, for aliases and rules. */
   commands: string[]
   prefix: string
+  openReports: number
 }

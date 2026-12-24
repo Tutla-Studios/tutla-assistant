@@ -289,6 +289,22 @@ model AutoBan {
   needed     Int     @default(2)
   /// Where removed accounts are reported.
   channelId  String?
+  /// Accounts at least this old don't count for the age sign, for a range of ages. 0: no upper end.
+  maxAgeDays Int     @default(0)
+  /// Days ("2025-06-07") on which accounts made count as a sign: a known spam wave.
+  createdOn  Json    @default("[]")
+  /// Kinds of generated names: "underscore" (User_043), "digits" (User284), "numbers" (29047473), "dot" (Hello.273)
+  namePatterns Json  @default("[]")
+  /// Server tags in names, like "RAID". Case sensitive.
+  tags       Json    @default("[]")
+  /// Bots without Discord's verified check. Counts as a sign.
+  unverifiedBots Boolean @default(false)
+  /// Give this role, for "role" or besides the action.
+  roleId     String?
+  /// A message to send them first. Empty: none.
+  dm         String  @default("")
+  /// Make a moderation case for what was done.
+  makeCase   Boolean @default(true)
 
   @@map("auto_ban")
 }
@@ -756,6 +772,12 @@ model ModCase {
   appealStatus  String?
   appeal        String?
   appealedAt    DateTime?
+  /// Proof a moderator added later: a link or text.
+  proof         String    @default("")
+  /// [{ byId, byName, text, at }]: notes of staff about the case.
+  notes         Json      @default("[]")
+  /// [{ channelId, content, at, deleted }]: the member's last messages when the case was made.
+  history       Json      @default("[]")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -772,6 +794,8 @@ model ModConfig {
   settings Json   @default("{}")
   /// The number of the next case.
   nextCase Int    @default(1)
+  /// Channels that /mod channel lockall locked, so unlockall opens only those.
+  locked   Json   @default("[]")
 
   @@map("mod_config")
 }
@@ -790,6 +814,14 @@ model CommandRule {
   denyChannels  Json @default("[]")
   /// "both", "slash" or "text": which versions are on.
   versions  String @default("both")
+  /// Seconds before a member may use it again. 0: none.
+  cooldown     Int     @default(0)
+  /// Only the member who used it sees the answer (slash commands).
+  ephemeral    Boolean @default(false)
+  /// Seconds before the text command is deleted. Null: never.
+  deleteInput  Int?
+  /// Seconds before the answer is deleted. Null: never.
+  deleteOutput Int?
 
   @@index([guildId])
   @@map("command_rule")
@@ -871,4 +903,29 @@ model BotSetting {
   updatedAt DateTime @updatedAt
 
   @@map("bot_setting")
+}
+
+/// A report of a member, made with the report command or the "Report" apps of a message or member.
+model ModReport {
+  id           Int       @id @default(autoincrement())
+  guildId      String
+  reporterId   String
+  reporterName String
+  userId       String
+  userName     String
+  reason       String    @default("")
+  content      String    @default("")
+  messageUrl   String?
+  /// Where it was posted for staff.
+  channelId    String?
+  messageId    String?
+  /// "open", "accepted" or "ignored"
+  status       String    @default("open")
+  handledBy    String?
+  handledAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([guildId, status])
+  @@index([guildId, reporterId])
+  @@map("mod_report")
 }

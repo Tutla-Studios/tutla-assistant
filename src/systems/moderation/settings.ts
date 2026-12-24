@@ -7,7 +7,7 @@ import { parseSpec } from '@/systems/shared/messages'
 import { staffEvent } from '@/systems/staff/events'
 import { forgetModSetup, modSetup } from './cases'
 import { forgetCommandRules } from './rules'
-import { CASE_TYPE_KEYS, PUNISHMENTS, type AutomodActions, type AutomodBase, type AutomodModule, type AutomodSettings, type DmKind, type ModSettings, type PunishRule } from './types'
+import { CASE_TYPE_KEYS, PUNISHMENTS, SPECIAL_KINDS, type AutomodActions, type AutomodBase, type AutomodModule, type AutomodSettings, type DmKind, type ModSettings, type PerType, type Punishment, type PunishRule, type SpecialKind } from './types'
 
 const DM_KINDS: DmKind[] = ['warn', 'mute', 'unmute', 'kick', 'softban', 'tempban', 'ban', 'unban']
 
@@ -22,13 +22,34 @@ function maybeRole(guild: Guild, raw: unknown, before: string | null, name: stri
 
 const channels = (guild: Guild, raw: unknown) => strings(raw, 100).filter((id) => guild.channels.cache.has(id))
 
-function automodActions(raw: unknown): AutomodActions {
+function automodActions(guild: Guild, raw: unknown): AutomodActions {
   const a = object(raw)
-  return { delete: a.delete === true, warn: a.warn === true, mute: whole(a.mute ?? 0, 0, 40_320, 'The minutes of mute'), kick: a.kick === true, ban: a.ban === true, notify: a.notify === true }
+  const roleId = typeof a.roleId === 'string' && a.roleId ? a.roleId : null
+  const role = roleId ? guild.roles.cache.get(roleId) : undefined
+  if (roleId && (!role || !role.editable || role.managed || role.id === guild.id)) throw new SettingError(`Tutla Assistant can't give ${role ? `@${role.name}` : 'that role'}. Put its own role above it.`)
+  return {
+    delete: a.delete === true, warn: a.warn === true, mute: whole(a.mute ?? 0, 0, 40_320, 'The minutes of mute'), kick: a.kick === true, ban: a.ban === true, notify: a.notify === true,
+    report: a.report === true, roleId: role?.id ?? null, dm: line(a.dm ?? '', 0, 1000, 'The message to them'),
+  }
 }
 
 function automodBase(guild: Guild, raw: Record<string, unknown>): AutomodBase {
-  return { enabled: raw.enabled === true, exemptRoles: knownRoles(guild, raw.exemptRoles), exemptChannels: channels(guild, raw.exemptChannels), actions: automodActions(raw.actions) }
+  const steps = objects(raw.steps, 5, 'stronger steps').map((st) => ({
+    times: whole(st.times, 2, 100, 'The times of a step'),
+    minutes: whole(st.minutes, 1, 1440, 'The minutes of a step'),
+    actions: automodActions(guild, st.actions),
+  })).sort((a, b) => a.times - b.times)
+  return { enabled: raw.enabled === true, exemptRoles: knownRoles(guild, raw.exemptRoles), exemptChannels: channels(guild, raw.exemptChannels), actions: automodActions(guild, raw.actions), steps }
+}
+
+function special(guild: Guild, raw: unknown) {
+  const kinds = Object.keys(SPECIAL_KINDS) as SpecialKind[]
+  return objects(raw, 50, 'special channels').map((c) => {
+    if (typeof c.channelId !== 'string' || !guild.channels.cache.has(c.channelId)) throw new SettingError('Choose a channel for each special channel.')
+    const allow = strings(c.allow, kinds.length).filter((k): k is SpecialKind => (kinds as string[]).includes(k))
+    if (!allow.length) throw new SettingError('Choose what may be posted in each special channel.')
+    return { channelId: c.channelId, allow }
+  })
 }
 
 function domain(raw: string): string {
@@ -54,7 +75,15 @@ function parseAutomod(guild: Guild, raw: unknown, now: AutomodSettings): Automod
     zalgo: automodBase(guild, m('zalgo')),
     newlines: { ...automodBase(guild, m('newlines')), max: whole(m('newlines').max, 2, 200, 'The most lines') },
     attachments: { ...automodBase(guild, m('attachments')), max: whole(m('attachments').max, 1, 50, 'The most files'), seconds: whole(m('attachments').seconds, 1, 600, 'The seconds for files') },
-    words: { ...automodBase(guild, m('words')), words: phrases(m('words').words) },
+    words: {
+      ...automodBase(guild, m('words')),
+      words: phrases(m('words').words),
+      groups: objects(m('words').groups, 20, 'word groups').map((g) => ({ name: line(g.name, 1, 50, 'The name of a word group'), words: phrases(g.words), actions: automodActions(guild, g.actions) })),
+    },
+    channelSpam: { ...automodBase(guild, m('channelSpam')), channels: whole(m('channelSpam').channels, 2, 20, 'The channels for channel spam'), seconds: whole(m('channelSpam').seconds, 1, 300, 'The seconds for channel spam') },
+    characters: { ...automodBase(guild, m('characters')), max: whole(m('characters').max, 10, 4000, 'The most characters') },
+    polls: automodBase(guild, m('polls')),
+    special: { ...automodBase(guild, m('special')), channels: special(guild, m('special').channels) },
     raid: {
       enabled: raid.enabled === true,
       joins: whole(raid.joins, 3, 500, 'The joins for a raid'),
@@ -83,8 +112,21 @@ function rules(raw: unknown): PunishRule[] {
   }))
 }
 
+function perType(guild: Guild, raw: unknown): Record<Punishment, PerType> {
+  const all = object(raw)
+  return Object.fromEntries(PUNISHMENTS.map((t) => {
+    const p = object(all[t])
+    return [t, { reason: line(p.reason ?? '', 0, 500, 'A default reason'), minutes: whole(p.minutes ?? 0, 0, 525_600, 'A default length'), forceReason: p.forceReason === true, immune: knownRoles(guild, p.immune), review: p.review === true }]
+  })) as Record<Punishment, PerType>
+}
+
 export function parseModSettings(guild: Guild, raw: unknown, now: ModSettings): ModSettings {
   const input = object(raw)
+  const lock = object(input.lock)
+  const reports = object(input.reports)
+  const errors = object(input.errors)
+  const history = object(input.history)
+  const privacy = object(input.privacy)
   const dm = object(input.dm)
   const messages = object(input.messages)
   const appeals = object(input.appeals)
@@ -128,6 +170,29 @@ export function parseModSettings(guild: Guild, raw: unknown, now: ModSettings): 
     },
     aliases: aliasMap,
     automod: parseAutomod(guild, input.automod, now.automod),
+    perType: perType(guild, input.perType),
+    useHierarchy: input.useHierarchy === true,
+    deleteProof: input.deleteProof === true,
+    logExpired: input.logExpired === true,
+    history: { keep: history.keep === true, deleted: history.deleted === true },
+    privacy: { showModerator: privacy.showModerator === true, showEvidence: privacy.showEvidence === true },
+    lock: {
+      roleIds: knownRoles(guild, lock.roleIds),
+      channelIds: channels(guild, lock.channelIds),
+      threads: lock.threads === true,
+      reactions: lock.reactions === true,
+      lockMessage: line(lock.lockMessage ?? '', 0, 1000, 'The lock message'),
+      unlockMessage: line(lock.unlockMessage ?? '', 0, 1000, 'The unlock message'),
+    },
+    reports: {
+      enabled: reports.enabled === true,
+      channelId: maybePostable(guild, reports.channelId, now.reports.channelId, 'channel for reports'),
+      pingRoleId: typeof reports.pingRoleId === 'string' && guild.roles.cache.has(reports.pingRoleId) ? reports.pingRoleId : null,
+      dmReporter: reports.dmReporter === true,
+      cooldownSeconds: whole(reports.cooldownSeconds ?? 0, 0, 86_400, 'The seconds between reports'),
+      blocked: strings(reports.blocked, 500).filter((id) => /^\d{15,21}$/.test(id)),
+    },
+    errors: { notFound: errors.notFound === true, wrongUsage: errors.wrongUsage === true, noPermission: errors.noPermission === true, disabled: errors.disabled === true },
   }
 }
 
@@ -136,6 +201,7 @@ export async function saveModSettings(guild: Guild, raw: unknown, actorId: strin
   const next = parseModSettings(guild, raw, now)
   if (next.appeals.enabled && !next.appeals.channelId) throw new SettingError('Choose a channel for appeals.')
   if (next.automod.raid.enabled && next.automod.raid.action === 'alert' && !next.automod.raid.alertChannelId) throw new SettingError('Choose a channel for raid alerts.')
+  if (next.reports.enabled && !next.reports.channelId) throw new SettingError('Choose a channel for reports.')
   await prisma.modConfig.upsert({ where: { guildId: guild.id }, update: { settings: json(next) }, create: { guildId: guild.id, settings: json(next) } })
   forgetModSetup(guild.id)
   await staffEvent(guild, { actorId, kind: 'settings', text: 'Moderation settings' })
@@ -153,6 +219,10 @@ export async function saveCommandRules(guild: Guild, raw: unknown): Promise<void
     allowChannels: json(channels(guild, r.allowChannels)),
     denyChannels: json(channels(guild, r.denyChannels)),
     versions: oneOf(r.versions ?? 'both', ['both', 'slash', 'text', 'off'], 'Choose which versions of the command are on.'),
+    cooldown: whole(r.cooldown ?? 0, 0, 86_400, 'The cooldown'),
+    ephemeral: r.ephemeral === true,
+    deleteInput: r.deleteInput == null || r.deleteInput === '' ? null : whole(r.deleteInput, 0, 3600, 'The seconds before the command is deleted'),
+    deleteOutput: r.deleteOutput == null || r.deleteOutput === '' ? null : whole(r.deleteOutput, 1, 3600, 'The seconds before the answer is deleted'),
   }))
   await prisma.$transaction([
     prisma.commandRule.deleteMany({ where: { guildId: guild.id } }),

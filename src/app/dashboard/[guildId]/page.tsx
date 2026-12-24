@@ -25,9 +25,10 @@ import { STAFF_PERMISSIONS } from '@/systems/staff/permissions'
 import { StaffHome } from '@/systems/staff/tab'
 import { slotUsage } from '@/lib/account/server-premium'
 import { modSetup } from '@/systems/moderation/cases'
+import { prisma } from '@/lib/database/prisma'
 import { commandRules } from '@/systems/moderation/rules'
 import type { ModData } from '@/systems/moderation/types'
-import { CasesBrowser } from '@/systems/moderation/tab'
+import { CasesBrowser, ReportsBrowser } from '@/systems/moderation/tab'
 import { serverPrefix, textCommands } from '@/bot/prefix'
 import { musicRules } from '@/systems/music/rules'
 import { supportTopics } from '@/systems/support/support'
@@ -36,8 +37,8 @@ import { SupportTopics } from '@/systems/support/tab'
 
 /** What the moderation tabs need. */
 async function modData(guild: Guild): Promise<ModData> {
-  const [{ settings }, rules, prefix] = await Promise.all([modSetup(guild.id), commandRules(guild.id), serverPrefix(guild.id)])
-  return { settings, rules, prefix, commands: textCommands() }
+  const [{ settings }, rules, prefix, openReports] = await Promise.all([modSetup(guild.id), commandRules(guild.id), serverPrefix(guild.id), prisma.modReport.count({ where: { guildId: guild.id, status: 'open' } })])
+  return { settings, rules, prefix, commands: textCommands(), openReports }
 }
 
 export const metadata: Metadata = { title: 'Server settings', robots: NOINDEX }
@@ -104,8 +105,9 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
     const may = (p: Parameters<typeof status.permissions.has>[0]) => status.permissions.has(p)
     const staffTabs = [
       ...(may('warn') || may('viewCases')
-        ? [{ id: 'cases', label: may('viewCases') ? 'Cases' : 'My cases', content: <CasesBrowser serverId={guild.id} may={{ pardon: may('pardon'), extend: may('extend'), editReason: may('editReason'), delete: false }} /> }]
+        ? [{ id: 'cases', label: may('viewCases') ? 'Cases' : 'My cases', content: <CasesBrowser serverId={guild.id} may={{ note: may('note'), pardon: may('pardon'), extend: may('extend'), editReason: may('editReason'), delete: false }} /> }]
         : []),
+      ...(may('reports') ? [{ id: 'reports', label: 'Reports', content: <ReportsBrowser serverId={guild.id} /> }] : []),
       ...(may('manageSupport') ? [{ id: 'support', label: 'Support messages', content: <SupportTopics serverId={guild.id} topics={support} roles={choices(guild).allRoles} values={{}} prefix={prefix} /> }] : []),
       ...(may('musicBlacklist') ? [{ id: 'music', label: 'Music blacklist', content: <MusicBlacklist serverId={guild.id} blocks={music.blocks} /> }] : []),
     ]

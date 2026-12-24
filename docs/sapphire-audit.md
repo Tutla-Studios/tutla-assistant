@@ -94,13 +94,17 @@ Read from Sapphire's documentation (docs.sapph.xyz) on 2026-12-25: Moderation, C
 | Social notifications (YouTube, Twitch) | — | ❌ (not moderation) |
 | Custom branding (your own bot) | — | ❌ |
 
-## What to build next, by value
+## Built after this audit (2026-12-25)
 
-1. Channel lock/unlock/lockall and setslowmode.
-2. User reports (`/report`, a message context menu, accept/ignore buttons).
-3. Mass actions: massban, nameban and timeban for raids.
-4. Case moderator notes, `setproof`, and the user's recent messages kept with the case.
-5. Automod: channel spam, characters, polls, special channels; several conditions per module; report/role/DM actions.
-6. Immune roles per type, default reason and duration per type, review modal (`-r`).
-7. Join guard additions: creation date, guild tags, unverified bots, and actions with role, DM or report.
-8. Per command: cooldown, auto delete, ephemeral; error messages on or off.
+All eight items that were next are done:
+
+1. `/mod channel lock|unlock|lockall|unlockall|slowmode`, and `!!lock`, `!!unlock`, `!!lockall`, `!!unlockall`, `!!slowmode`. Roles to lock, channels for lockall, threads, reactions and messages are set in Moderation settings.
+2. Reports: `!!report`, the apps "Report message" and "Report member", a channel with Warn, Mute, Ban, Accept and Ignore buttons, a role to ping, a cooldown, `!!reportblock`, and a Reports tab for admins and staff.
+3. `/mod mass ban|kick|mute|warn` by IDs, a word in names, account age or join time, and `!!massban`, `!!nameban`, `!!timeban` (and for kick, mute and warn), always confirmed first.
+4. Case notes (`!!casenote`), proof (`!!proof`, `!!setproof`), and the member's last 5 messages per channel plus what they deleted in the last 30 minutes, saved with each case. Their last message is the evidence when there is no other.
+5. Automod: channel spam, long messages, polls, special channels, word groups with their own actions, stronger steps per module, and the actions report, give a role and send a message.
+6. For each kind of punishment: a default reason and length, a reason that is needed, immune roles, and a check in a form first. `-r` after a text command does the same. Role order can be turned off. Also: delete the proof message, say when a case ends, and what members see (moderator, evidence).
+7. Join guard: an age range, creation dates, the four generated-name patterns, server tags, unverified bots, and the actions role, message, warn and case.
+8. Per command rule: cooldown, delete the command and the answer after seconds, and answers only they see. Errors of text commands can be turned off one by one. Also `!!clearwarns`.
+
+Still not done, and less important: links to cases of other servers, an error log on the dashboard, config backups, date formats, role connections, social notifications, custom branding, and asking before punishing someone with a recent open case.

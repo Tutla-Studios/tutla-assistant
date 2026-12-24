@@ -27,7 +27,7 @@ import { Tickets } from '@/systems/tickets/tab'
 import { StaffOverview } from '@/systems/staff/tab'
 import { Music } from '@/systems/music/tab'
 import { Support } from '@/systems/support/tab'
-import { AutomodTab, CommandsTab, ModCases, ModSettingsTab } from '@/systems/moderation/tab'
+import { AutomodTab, CommandsTab, ModCases, ModReports, ModSettingsTab } from '@/systems/moderation/tab'
 import { StaffAutomation, StaffRoles, StaffScoring, StaffTasks } from '@/systems/staff/setup-tab'
 import { text } from './ui'
 
@@ -80,12 +80,13 @@ const SECTIONS: { title: string; items: Tab[] }[] = [
     title: 'Moderation 🔮',
     items: [
       { id: 'cases', label: 'Cases', Icon: IconLog, Tab: ModCases },
+      { id: 'reports', label: 'Reports', Icon: IconInbox, Tab: ModReports },
       { id: 'moderation', label: 'Moderation settings', Icon: IconBan, Tab: ModSettingsTab },
       { id: 'automod', label: 'Automod', Icon: IconSettings, Tab: AutomodTab },
       { id: 'commandrules', label: 'Commands', Icon: IconPointer, Tab: CommandsTab },
       { id: 'support', label: 'Support messages', Icon: IconChat, Tab: Support },
       { id: 'autodelete', label: 'Auto delete', Icon: IconTrash, Tab: AutoDelete },
-      { id: 'autoban', label: 'Autoban', Icon: IconBan, Tab: AutoBan },
+      { id: 'autoban', label: 'Join guard', Icon: IconBan, Tab: AutoBan },
       { id: 'automessages', label: 'Auto messages', Icon: IconClock, Tab: AutoMessages },
       { id: 'autoroles', label: 'Autoroles', Icon: IconTag, Tab: AutoRoles },
     ],
@@ -142,6 +143,7 @@ export default function ServerPanel({ server, details, dates, fields, values, te
     staff: features.staff.suggestions.length,
     stafftasks: features.staff.tasks.length,
     support: features.support.length,
+    reports: features.moderation.openReports,
   }
   const props: FeatureProps = { ...features, serverId: server.id }
   const { inviteServer } = inviteLinks(clientId)

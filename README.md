@@ -10,7 +10,7 @@ A free, open source Discord bot for your server and for you: staff management, m
 - [Tickets](https://assistant.tutla.net/features/tickets) in private threads or channels, with transcripts
 - [Applications and forms](https://assistant.tutla.net/features/applications), accepted or rejected with a button
 - [Levels](https://assistant.tutla.net/features/levels) for chat and voice, with rank cards and role rewards
-- [Moderation](https://assistant.tutla.net/features/moderation): cases and warnings (`!!warn` as a reply keeps the message as evidence), punishment rules, appeals, automod, raid protection, auto delete, autoban and logging
+- [Moderation](https://assistant.tutla.net/features/moderation): cases and warnings (`!!warn` as a reply keeps the message as evidence), reports, channel locking, mass actions, punishment rules, appeals, automod, raid protection, a join guard, auto delete and logging
 - [Reaction roles](https://assistant.tutla.net/features/reaction-roles) with buttons, menus or reactions
 - [Giveaways](https://assistant.tutla.net/features/giveaways) with role requirements and rerolls
 - [Embed builder](https://assistant.tutla.net/features/embeds) with variables and a live preview

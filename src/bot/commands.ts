@@ -107,6 +107,7 @@ import report from '@/systems/tracker/commands/report'
 import suggest from '@/systems/tracker/commands/suggest'
 import tracker from '@/systems/tracker/commands/tracker'
 import { CommandScope, type Command } from './command'
+import { contextMenus } from './context-menus'
 
 export type { Command } from './command'
 
@@ -185,7 +186,7 @@ export async function deployCommands() {
   // Global, user-install and everywhere commands share one route, and a PUT replaces
   // the whole set — so they must be sent together in a single request.
   if (applicationWide.length > 0) {
-    await rest.put(Routes.applicationCommands(clientId), { body: applicationWide.map(toBody) })
-    console.log(`Deployed ${applicationWide.length} application command(s)`)
+    await rest.put(Routes.applicationCommands(clientId), { body: [...applicationWide.map(toBody), ...contextMenus.map((m) => m.data.toJSON())] })
+    console.log(`Deployed ${applicationWide.length} application command(s) and ${contextMenus.length} app(s) in menus`)
   }
 }

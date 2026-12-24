@@ -4,14 +4,14 @@ import { commands, type Command } from '@/bot/commands'
 import { commandMeta, type PrefixCommand, type PrefixContext } from '@/bot/command'
 import { adminLevel, hasCommandPermission, isPremium, missingPermission } from '@/bot/helpers/checks'
 import { tokenize } from '@/bot/helpers/args'
-import { CommandError } from '@/bot/helpers/errors'
+import { CommandError, DisabledError, PermissionError, UsageError } from '@/bot/helpers/errors'
 import { Cooldowns } from '@/bot/helpers/timing'
 import { prisma } from '@/lib/database/prisma'
 import { getSetting, serverHasPremium } from '@/lib/discord/servers'
 import { AdminLevel } from '@/lib/account/admin-levels'
 import { premiumUrl, siteUrl } from '@/lib/site/urls'
 import { DEFAULT_PREFIX, PREFIX } from '@/systems/settings'
-import { ruleProblem } from '@/systems/moderation/rules'
+import { ruleCooldown, ruleFor, ruleProblem } from '@/systems/moderation/rules'
 import { modSetup } from '@/systems/moderation/cases'
 
 interface Entry {
@@ -56,11 +56,24 @@ export async function runPrefixCommand(message: Message): Promise<boolean> {
   const body = message.content.slice(prefix.length)
   const name = body.match(/^\S+/)?.[0]
   const entry = name && (registry.get(name.toLowerCase()) ?? (await serverAlias(message.guildId, name.toLowerCase())))
-  if (!entry) return false
+  const { settings: mod } = await modSetup(message.guildId)
+  if (!entry) {
+    if (name && mod.errors.notFound && /^[\p{L}\p{N}_-]{1,32}$/u.test(name)) await message.reply({ content: `There is no command \`${prefix}${name}\`.`, allowedMentions: { repliedUser: false, parse: [] } }).catch(() => null)
+    return !!name && mod.errors.notFound
+  }
   const rest = body.slice(name.length).trim()
+  const names = [entry.name, [entry.command.data.name, entry.prefix.subcommand].filter(Boolean).join(' ')]
+  const rule = await ruleFor(message.guildId, names)
+  const later = (seconds: number | null | undefined, run: () => Promise<unknown>) => {
+    if (seconds === null || seconds === undefined) return
+    setTimeout(() => void run().catch(() => null), seconds * 1000)
+  }
 
-  const reply = (content: Parameters<PrefixContext['reply']>[0]) =>
-    message.reply(typeof content === 'string' ? { content, allowedMentions: { repliedUser: false, parse: [] } } : { allowedMentions: { repliedUser: false, parse: [] }, ...content })
+  const reply = async (content: Parameters<PrefixContext['reply']>[0]) => {
+    const sent = await message.reply(typeof content === 'string' ? { content, allowedMentions: { repliedUser: false, parse: [] } } : { allowedMentions: { repliedUser: false, parse: [] }, ...content })
+    later(rule?.deleteOutput, () => sent.delete())
+    return sent
+  }
 
   try {
     const member = message.member ?? (await message.guild.members.fetch(message.author.id))
@@ -68,9 +81,11 @@ export async function runPrefixCommand(message: Message): Promise<boolean> {
     const user = await prisma.discordUser.findUnique({ where: { id: message.author.id } })
 
     if (user?.banned && (await adminLevel(message.author.id)) < AdminLevel.Admin) return true
-    const problem = await ruleProblem(member, message.channel, [entry.name, [entry.command.data.name, entry.prefix.subcommand].filter(Boolean).join(' ')], 'text')
-    if (problem) throw new CommandError(problem)
-    if (!(await hasCommandPermission(message.author.id, member, member.permissions, meta))) throw new CommandError(missingPermission(meta))
+    const problem = await ruleProblem(member, message.channel, names, 'text')
+    if (problem) throw new DisabledError(problem)
+    if (!(await hasCommandPermission(message.author.id, member, member.permissions, meta))) throw new PermissionError(missingPermission(meta))
+    const wait = ruleCooldown(rule, member)
+    if (wait) throw new CommandError(`Wait ${Math.ceil(wait / 1000)} more second${Math.ceil(wait / 1000) === 1 ? '' : 's'} before using this again.`)
     if (meta.premium === 'server' && !(await serverHasPremium(message.guild)).active) {
       throw new CommandError(`🔮 This needs **Tutla Premium** for this server. An administrator with premium can activate it in the dashboard: <${siteUrl()}/dashboard/${message.guildId}?tab=settings>`)
     }
@@ -85,6 +100,7 @@ export async function runPrefixCommand(message: Message): Promise<boolean> {
       cooldowns.start(key, entry.command.cooldown * 1000)
     }
 
+    later(rule?.deleteInput, () => message.delete())
     const replied = message.reference?.messageId ? await message.fetchReference().catch(() => null) : null
     await entry.prefix.run({
       message,
@@ -98,7 +114,9 @@ export async function runPrefixCommand(message: Message): Promise<boolean> {
   } catch (err) {
     const userFacing = err instanceof CommandError
     if (!userFacing) console.error(`Error executing ${prefix}${name}:`, err)
-    await reply(userFacing ? err.message : 'Oops! Something went wrong.').catch(() => null)
+    // The server may want some errors to be left unanswered.
+    const quiet = (err instanceof UsageError && !mod.errors.wrongUsage) || (err instanceof PermissionError && !mod.errors.noPermission) || (err instanceof DisabledError && !mod.errors.disabled)
+    if (!quiet) await reply(userFacing ? err.message : 'Oops! Something went wrong.').catch(() => null)
   }
   return true
 }

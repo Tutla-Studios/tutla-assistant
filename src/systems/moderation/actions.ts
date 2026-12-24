@@ -6,9 +6,10 @@ import { SettingError } from '@/systems/settings/builder'
 import { staffCheck } from '@/systems/staff/staff'
 import type { StaffPermission } from '@/systems/staff/permissions'
 import { type ActionResult, change, look, type Looker, type LookResult } from '@/website/dashboard/change'
-import { casesCsv, changeDuration, deleteCase, editReason, pardon, searchCases } from './cases'
+import { addCaseNote, casesCsv, changeDuration, deleteCase, editReason, pardon, searchCases, setProof } from './cases'
+import { answerReport, listReports } from './reports'
 import { saveCommandRules, saveModSettings } from './settings'
-import type { CaseQuery, CaseView } from './types'
+import type { CaseQuery, CaseView, ReportView } from './types'
 
 export async function updateModSettings(guildId: string, value: unknown): Promise<ActionResult> {
   return change(guildId, 'staffAdmin', (guild, viewer) => saveModSettings(guild, value, viewer.discord?.id ?? null))
@@ -77,4 +78,36 @@ export async function setCaseReason(guildId: string, number: number, reason: str
 
 export async function removeCase(guildId: string, number: number): Promise<ActionResult> {
   return change(guildId, 'admin', (guild) => deleteCase(guild, Number(number)))
+}
+
+export async function noteCase(guildId: string, number: number, text: string): Promise<ActionResult> {
+  return change(guildId, 'staff', async (guild, viewer, editor) => {
+    const me = await staffMay(guild, editor.staff, viewer.discord?.id, 'note')
+    if (typeof text !== 'string' || !text.trim()) throw new SettingError('Write the note.')
+    await addCaseNote(guild, Number(number), { id: me?.id ?? null, name: me?.displayName ?? viewer.name }, text)
+  })
+}
+
+export async function setCaseProof(guildId: string, number: number, proof: string): Promise<ActionResult> {
+  return change(guildId, 'staff', async (guild, viewer, editor) => {
+    await staffMay(guild, editor.staff, viewer.discord?.id, 'note')
+    await setProof(guild, Number(number), typeof proof === 'string' ? proof : '')
+  })
+}
+
+export async function findReports(guildId: string, status: string, page: number): Promise<LookResult<{ reports: ReportView[]; total: number }>> {
+  return look(guildId, async ({ guild, viewer, access }) => {
+    if (access === 'staff') await staffMay(guild, true, viewer.discord?.id, 'reports')
+    return listReports(guild.id, ['open', 'accepted', 'ignored'].includes(status) ? status : '', Math.max(0, Math.floor(Number(page) || 0)))
+  })
+}
+
+export async function handleReport(guildId: string, id: number, action: string): Promise<ActionResult> {
+  return change(guildId, 'staff', async (guild, viewer, editor) => {
+    if (!['warn', 'mute', 'ban', 'accept', 'ignore'].includes(action)) throw new SettingError('Choose what to do.')
+    const me = await staffMay(guild, editor.staff, viewer.discord?.id, 'reports')
+    if (!me) throw new SettingError('Connect the Discord account you use in this server to handle reports.')
+    const answer = await answerReport(guild, Number(id), action as 'accept', me)
+    if (answer.startsWith('Somebody') || answer.startsWith('That report')) throw new SettingError(answer)
+  })
 }

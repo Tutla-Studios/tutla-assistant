@@ -86,6 +86,8 @@ async function seed() {
     prisma.staffRole.deleteMany({ where: { guildId: g } }),
     prisma.staffConfig.deleteMany({ where: { guildId: g } }),
     prisma.modCase.deleteMany({ where: { guildId: g } }),
+    prisma.modReport.deleteMany({ where: { guildId: g } }),
+    prisma.autoBan.deleteMany({ where: { guildId: g } }),
     prisma.modConfig.deleteMany({ where: { guildId: g } }),
     prisma.commandRule.deleteMany({ where: { guildId: g } }),
     prisma.supportTopic.deleteMany({ where: { guildId: g } }),
@@ -104,11 +106,11 @@ async function seed() {
   await prisma.serverPremium.create({ data: { guildId: g, accountId: DEMO_ACCOUNTS.owner.id, activatedAt: new Date(Date.now() - 40 * DAY) } })
 
   // The staff ladder: Trial Helper → Helper → Moderator → Senior Moderator, and Helper → Developer.
-  const all: StaffPermission[] = ['warn', 'mute', 'kick', 'ban', 'pardon', 'extend', 'editReason', 'viewCases', 'note', 'viewStaff', 'support', 'manageSupport', 'musicBlacklist', 'approvePromotions']
+  const all: StaffPermission[] = ['warn', 'mute', 'kick', 'ban', 'pardon', 'extend', 'editReason', 'viewCases', 'note', 'lock', 'reports', 'mass', 'viewStaff', 'support', 'manageSupport', 'musicBlacklist', 'approvePromotions']
   const roles = [
     { roleId: ROLES.trial.id, rank: 1, permissions: ['warn', 'note', 'support'], parentIds: [], promoteAt: null, keepAt: null, quota: { messages: 50 } },
     { roleId: ROLES.helper.id, rank: 2, permissions: ['warn', 'mute', 'note', 'support'], parentIds: [ROLES.trial.id], promoteAt: 100, keepAt: 40, quota: { points: 60, support: 5 } },
-    { roleId: ROLES.mod.id, rank: 3, permissions: ['warn', 'mute', 'kick', 'ban', 'pardon', 'extend', 'note', 'viewCases', 'support', 'musicBlacklist'], parentIds: [ROLES.helper.id], promoteAt: 300, keepAt: 120, quota: { points: 120, cases: 5 } },
+    { roleId: ROLES.mod.id, rank: 3, permissions: ['warn', 'mute', 'kick', 'ban', 'pardon', 'extend', 'note', 'viewCases', 'lock', 'reports', 'support', 'musicBlacklist'], parentIds: [ROLES.helper.id], promoteAt: 300, keepAt: 120, quota: { points: 120, cases: 5 } },
     { roleId: ROLES.senior.id, rank: 4, permissions: all, parentIds: [ROLES.mod.id], promoteAt: 600, keepAt: 250, quota: { points: 200 } },
     { roleId: ROLES.dev.id, rank: 3, permissions: ['note', 'support', 'manageSupport'], parentIds: [ROLES.helper.id], promoteAt: null, keepAt: null, quota: {}, branch: 'Development' },
   ]
@@ -183,7 +185,18 @@ async function seed() {
 
   // Moderation.
   await prisma.modConfig.create({
-    data: { guildId: g, settings: json({ ...DEFAULT_MOD_SETTINGS, logChannelId: CHANNELS.modLog.id, muteRoleId: null, protectedRoleIds: [ROLES.admin.id], appeals: { ...DEFAULT_MOD_SETTINGS.appeals, enabled: true, channelId: CHANNELS.appeals.id }, automod: { ...DEFAULT_MOD_SETTINGS.automod, spam: { ...DEFAULT_MOD_SETTINGS.automod.spam, enabled: true }, invites: { ...DEFAULT_MOD_SETTINGS.automod.invites, enabled: true } } }) },
+    data: { guildId: g, settings: json({ ...DEFAULT_MOD_SETTINGS, logChannelId: CHANNELS.modLog.id, muteRoleId: null, protectedRoleIds: [ROLES.admin.id], appeals: { ...DEFAULT_MOD_SETTINGS.appeals, enabled: true, channelId: CHANNELS.appeals.id },
+      reports: { ...DEFAULT_MOD_SETTINGS.reports, enabled: true, channelId: CHANNELS.modLog.id, pingRoleId: ROLES.mod.id },
+      perType: { ...DEFAULT_MOD_SETTINGS.perType, ban: { ...DEFAULT_MOD_SETTINGS.perType.ban, forceReason: true, review: true, immune: [ROLES.senior.id] } },
+      lock: { ...DEFAULT_MOD_SETTINGS.lock, channelIds: [CHANNELS.general.id, CHANNELS.memes.id, CHANNELS.help.id] },
+      automod: {
+        ...DEFAULT_MOD_SETTINGS.automod,
+        spam: { ...DEFAULT_MOD_SETTINGS.automod.spam, enabled: true, steps: [{ times: 3, minutes: 10, actions: { ...DEFAULT_MOD_SETTINGS.automod.spam.actions, mute: 60, report: true } }] },
+        invites: { ...DEFAULT_MOD_SETTINGS.automod.invites, enabled: true },
+        special: { ...DEFAULT_MOD_SETTINGS.automod.special, enabled: true, channels: [{ channelId: CHANNELS.memes.id, allow: ['images', 'videos'] }] },
+        words: { ...DEFAULT_MOD_SETTINGS.automod.words, enabled: true, words: ['badword'], groups: [{ name: 'Slurs', words: ['slur1', 'slur2'], actions: { ...DEFAULT_MOD_SETTINGS.automod.words.actions, ban: true } }] },
+      },
+    }) },
   })
   const mods = [PEOPLE.senior, PEOPLE.mod, PEOPLE.mod2, PEOPLE.helper]
   const reasons = ['Spamming', 'Being rude to other members', 'Advertising without permission', 'NSFW in #general', 'Ignoring staff', 'Slurs', 'Raid account']
@@ -203,6 +216,14 @@ async function seed() {
       reason: reasons[Math.floor(rand() * reasons.length)], duration, expiresAt, status, auto, createdAt,
       evidence: json(rand() < 0.5 ? { content: 'FREE NITRO click here discord-gift.example', messageUrl: `https://discord.com/channels/${g}/${CHANNELS.general.id}/1` } : {}),
       ...(status === 'pardoned' ? { pardonedBy: PEOPLE.senior.id, pardonReason: 'Was a misunderstanding', pardonedAt: createdAt } : {}),
+      ...(n >= 44 ? {
+        history: json([
+          { channelId: CHANNELS.general.id, content: 'hey anyone want free nitro', at: new Date(createdAt.getTime() - 120_000).toISOString() },
+          { channelId: CHANNELS.memes.id, content: 'discord-gift.example/abc', at: new Date(createdAt.getTime() - 60_000).toISOString(), deleted: true },
+        ]),
+        notes: json([{ byId: PEOPLE.senior.id, byName: 'Juno', text: 'Same person as the account banned last week.', at: createdAt.toISOString() }]),
+        proof: 'https://example.com/screenshot.png',
+      } : {}),
       ...(n === 46 ? { appealStatus: 'open', appeal: 'I was only sharing a link my friend sent me. I am sorry and it will not happen again.', appealedAt: new Date() } : {}),
     })
   }
@@ -211,8 +232,19 @@ async function seed() {
   await prisma.commandRule.createMany({
     data: [
       { guildId: g, command: 'ban', allowRoles: json([ROLES.senior.id, ROLES.mod.id]), denyChannels: json([CHANNELS.general.id]) },
-      { guildId: g, command: 'player', allowChannels: json([CHANNELS.music.id, CHANNELS.memes.id]) },
+      { guildId: g, command: 'player', allowChannels: json([CHANNELS.music.id, CHANNELS.memes.id]), cooldown: 5 },
+      { guildId: g, command: 'support', deleteInput: 0, deleteOutput: 60 },
     ],
+  })
+  await prisma.modReport.createMany({
+    data: [
+      { guildId: g, reporterId: PEOPLE.member1.id, reporterName: PEOPLE.member1.username, userId: PEOPLE.member3.id, userName: PEOPLE.member3.username, reason: 'Sending scam links in DMs', content: 'free nitro here: discord-gift.example', messageUrl: `https://discord.com/channels/${g}/${CHANNELS.general.id}/2` },
+      { guildId: g, reporterId: PEOPLE.member4.id, reporterName: PEOPLE.member4.username, userId: PEOPLE.member5.id, userName: PEOPLE.member5.username, reason: 'Keeps yelling in voice' },
+      { guildId: g, reporterId: '', reporterName: 'Automod', userId: PEOPLE.member3.id, userName: PEOPLE.member3.username, reason: 'Automod: spam', status: 'accepted', handledBy: PEOPLE.mod.id, handledAt: new Date() },
+    ],
+  })
+  await prisma.autoBan.create({
+    data: { guildId: g, enabled: true, action: 'timeout', minAgeDays: 3, noAvatar: true, namePatterns: json(['underscore', 'numbers']), tags: json(['RAID']), unverifiedBots: true, needed: 2, channelId: CHANNELS.modLog.id, dm: 'You were held at the door of ${server.name}. Ask a moderator if this is a mistake.' },
   })
 
   // Support messages and music.

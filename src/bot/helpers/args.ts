@@ -1,7 +1,7 @@
 /** Reading what was written after a text command, like `!!warn @user 1d "being rude"`. */
 import type { GuildMember, User } from 'discord.js'
 import type { PrefixCommand, PrefixContext } from '@/bot/command'
-import { CommandError } from './errors'
+import { CommandError, UsageError } from './errors'
 
 /** Split on spaces. "Quoted text" stays one word, without its quotes. */
 export function tokenize(text: string): string[] {
@@ -51,4 +51,4 @@ export async function targetUser(ctx: PrefixContext): Promise<{ user: User; args
 
 /** A CommandError that shows how the command is written: "Usage: `!!warn <member> [reason]`". */
 export const usageError = (ctx: PrefixContext, command: Pick<PrefixCommand, 'usage'>, problem?: string) =>
-  new CommandError(`${problem ? `${problem}\n` : ''}Usage: \`${ctx.prefix}${command.usage}\``)
+  new UsageError(`${problem ? `${problem}\n` : ''}Usage: \`${ctx.prefix}${command.usage}\``)

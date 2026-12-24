@@ -7,7 +7,8 @@ import { CommandError } from '@/bot/helpers/errors'
 import { hidden } from '@/bot/helpers/replies'
 import { Cooldowns } from '@/bot/helpers/timing'
 import { components } from '@/bot/systems'
-import { ruleProblem } from '@/systems/moderation/rules'
+import { ruleCooldown, ruleFor, ruleProblem } from '@/systems/moderation/rules'
+import { contextMenus } from '@/bot/context-menus'
 
 /** By "<user id>:<command>" */
 const cooldowns = new Cooldowns()
@@ -57,6 +58,11 @@ export async function execute(interaction: Interaction) {
     if (command && run) await runSafely(interaction, `/${command.data.name}`, run)
     return
   }
+  if (interaction.isContextMenuCommand()) {
+    const menu = contextMenus.find((m) => m.data.name === interaction.commandName)
+    if (menu) await runSafely(interaction, interaction.commandName, () => menu.execute(interaction))
+    return
+  }
   if (!interaction.isChatInputCommand()) return
 
   const command = commands.get(interaction.commandName)
@@ -65,16 +71,35 @@ export async function execute(interaction: Interaction) {
   await runSafely(interaction, `/${command.data.name}`, async () => {
     const path = subcommandPath(interaction)
     const meta = commandMeta(command, path)
+    const names = [[command.data.name, path].filter(Boolean).join(' ')]
+    const rule = interaction.inCachedGuild() ? await ruleFor(interaction.guildId, names) : null
     if (interaction.inCachedGuild() && interaction.channel) {
-      const problem = await ruleProblem(interaction.member, interaction.channel, [[command.data.name, path].filter(Boolean).join(' ')], 'slash')
+      const problem = await ruleProblem(interaction.member, interaction.channel, names, 'slash')
       if (problem) throw new CommandError(problem)
     }
     if (!command.skipChecks && !(await commandCheck(interaction, meta))) return
     if (await onCooldown(interaction, command)) return
+    if (interaction.inCachedGuild()) {
+      const wait = ruleCooldown(rule, interaction.member)
+      if (wait) throw new CommandError(`Wait ${Math.ceil(wait / 1000)} more second${Math.ceil(wait / 1000) === 1 ? '' : 's'} before using this again.`)
+    }
+    if (rule?.ephemeral) onlyForThem(interaction)
     await command.execute(interaction)
+    if (rule?.deleteOutput) setTimeout(() => void interaction.deleteReply().catch(() => null), rule.deleteOutput * 1000)
     if (command.category === CommandCategory.Server && meta.permissions?.length) {
       void logModCommand(interaction).catch((err) => console.error('Logging a command failed:', err))
     }
+  })
+}
+
+/** Every answer of the command only shows to who used it, by a command rule of the server. */
+function onlyForThem(interaction: ChatInputCommandInteraction) {
+  const hide = <T>(o: T) => (typeof o === 'string' ? { content: o, ephemeral: true } : { ...(o as object), ephemeral: true })
+  const reply = interaction.reply.bind(interaction)
+  const defer = interaction.deferReply.bind(interaction)
+  Object.assign(interaction, {
+    reply: (o: Parameters<typeof reply>[0]) => reply(hide(o) as never),
+    deferReply: (o?: Parameters<typeof defer>[0]) => defer({ ...(o ?? {}), ephemeral: true } as never),
   })
 }
 

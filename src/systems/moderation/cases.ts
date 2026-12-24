@@ -1,5 +1,5 @@
 /** Cases: doing what a moderator, a rule or automod decided, keeping it, and taking it back. */
-import { ButtonStyle, PermissionFlagsBits, type Guild, type GuildMember, type User } from 'discord.js'
+import { ButtonStyle, PermissionFlagsBits, type Guild, type GuildMember, type Message, type User } from 'discord.js'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/database/prisma'
 import { CommandError } from '@/bot/helpers/errors'
@@ -10,7 +10,8 @@ import { staffEvent } from '@/systems/staff/events'
 import { rankRole } from '@/systems/staff/ladder'
 import { managesServer, staffSetup } from '@/systems/staff/staff'
 import { trackSafely } from '@/systems/staff/stats'
-import { CASE_TYPES, spellDuration, withModDefaults, type CaseType, type CaseView, type DmKind, type Evidence, type ModSettings } from './types'
+import { historyOf, lastMessage } from './history'
+import { CASE_TYPES, spellDuration, withModDefaults, type CaseNote, type CaseType, type CaseView, type DmKind, type Evidence, type HistoryMessage, type ModSettings, type Punishment } from './types'
 
 const MAX_TIMEOUT = 28 * 86_400
 
@@ -43,7 +44,9 @@ export function caseView(c: CaseRow): CaseView {
   return {
     id: c.id, number: c.number, type: c.type as CaseType, userId: c.userId, userName: c.userName, moderatorId: c.moderatorId, moderatorName: c.moderatorName,
     reason: c.reason, evidence: (c.evidence as Evidence) ?? {}, duration: c.duration, expiresAt: c.expiresAt?.toISOString() ?? null, status: c.status as CaseView['status'],
-    auto: c.auto, pardonedBy: c.pardonedBy, pardonReason: c.pardonReason, appealStatus: c.appealStatus, appeal: c.appeal, createdAt: c.createdAt.toISOString(),
+    auto: c.auto, pardonedBy: c.pardonedBy, pardonReason: c.pardonReason, appealStatus: c.appealStatus, appeal: c.appeal,
+    proof: c.proof, notes: Array.isArray(c.notes) ? (c.notes as unknown as CaseNote[]) : [], history: Array.isArray(c.history) ? (c.history as unknown as HistoryMessage[]) : [],
+    createdAt: c.createdAt.toISOString(),
   }
 }
 
@@ -65,8 +68,10 @@ export function caseEmbed(c: CaseView) {
   embed.addFields(field('Reason', c.reason || 'None given', false))
   if (c.evidence.content || c.evidence.messageUrl) embed.addFields(field('Evidence', [c.evidence.content && `> ${c.evidence.content.slice(0, 900).replace(/\n/g, '\n> ')}`, c.evidence.messageUrl].filter(Boolean).join('\n'), false))
   if (c.evidence.attachments?.length) embed.addFields(field('Files', c.evidence.attachments.slice(0, 5).join('\n'), false))
+  if (c.proof) embed.addFields(field('Proof', c.proof.slice(0, 1024), false))
+  if (c.notes.length) embed.addFields(field(`Notes (${c.notes.length})`, c.notes.slice(-3).map((n) => `**${n.byName}:** ${n.text}`).join('\n').slice(0, 1024), false))
   if (c.status !== 'active') embed.addFields(field('Status', c.status === 'pardoned' ? `Pardoned${c.pardonedBy ? ` by <@${c.pardonedBy}>` : ''}${c.pardonReason ? `: ${c.pardonReason}` : ''}` : c.status))
-  if (c.auto) embed.setFooter({ text: c.auto === 'rule' ? 'By a punishment rule' : c.auto === 'manual' ? 'Done in Discord' : c.auto === 'discord' ? "By Discord's AutoMod" : `By automod: ${c.auto.replace('automod:', '')}` })
+  if (c.auto) embed.setFooter({ text: c.auto === 'rule' ? 'By a punishment rule' : c.auto === 'manual' ? 'Done in Discord' : c.auto === 'discord' ? "By Discord's AutoMod" : c.auto === 'joinguard' ? 'By the join guard' : `By automod: ${c.auto.replace('automod:', '')}` })
   return embed.setTimestamp(new Date(c.createdAt))
 }
 
@@ -106,9 +111,12 @@ async function tell(guild: Guild, settings: ModSettings, user: User, member: Gui
     ...serverValues(guild), ...userValues(user, member),
     'case.number': String(c.number), 'case.type': CASE_TYPES[c.type], 'case.reason': c.reason, 'case.duration': spellDuration(c.duration) ? `Length: ${spellDuration(c.duration)}` : '',
     'case.expires': c.expiresAt ? `<t:${Math.floor(Date.parse(c.expiresAt) / 1000)}:R>` : '', 'case.warnings': String(await activeWarnings(guild.id, user.id, settings.warnExpiryDays)),
-    moderator: c.moderatorName, appeal: components.length ? 'Press the button below to appeal.' : '',
+    moderator: settings.privacy.showModerator ? c.moderatorName : 'the staff',
+    appeal: components.length ? 'Press the button below to appeal.' : '',
   }
-  await user.send({ ...buildMessage(settings.messages[kind], values), components }).catch(() => null)
+  const embeds = settings.privacy.showEvidence && (c.evidence.content || c.proof) ? [infoEmbed('What it is about').setDescription([c.evidence.content && `> ${c.evidence.content.slice(0, 1500).replace(/\n/g, '\n> ')}`, c.proof].filter(Boolean).join('\n'))] : []
+  const message = buildMessage(settings.messages[kind], values)
+  await user.send({ ...message, embeds: [...(message.embeds ?? []), ...embeds].slice(0, 10), components }).catch(() => null)
 }
 
 export interface Action {
@@ -123,7 +131,13 @@ export interface Action {
   auto?: string | null
   /** Skip asking for a second staff member, for when one already approved. */
   approved?: boolean
+  /** The message it is about, deleted afterwards when the server wants that. */
+  proofMessage?: Message | null
 }
+
+const isPunishment = (t: CaseType): t is Punishment => ['warn', 'mute', 'kick', 'softban', 'tempban', 'ban'].includes(t)
+/** Immune roles count for the kind they are set for: a softban is a kick, a temporary ban a ban. */
+const IMMUNE_AS: Partial<Record<CaseType, Punishment[]>> = { warn: ['warn'], mute: ['mute'], kick: ['kick'], softban: ['softban', 'kick'], tempban: ['tempban', 'ban'], ban: ['ban'] }
 
 /** Why the moderator can't do this to them, or null. */
 async function refusal(guild: Guild, settings: ModSettings, a: Action, member: GuildMember | null): Promise<string | null> {
@@ -132,9 +146,11 @@ async function refusal(guild: Guild, settings: ModSettings, a: Action, member: G
   if (a.user.id === guild.ownerId && a.type !== 'note' && a.type !== 'unban') return "Nobody can do that to the owner of the server."
   if (!member) return null
   if (a.type !== 'note' && a.type !== 'unmute' && member.roles.cache.hasAny(...settings.protectedRoleIds)) return `${member.displayName} has a protected role.`
+  const immune = (IMMUNE_AS[a.type] ?? []).flatMap((t) => settings.perType[t].immune)
+  if (immune.length && member.roles.cache.hasAny(...immune)) return `${member.displayName} has a role that can't get a ${CASE_TYPES[a.type].toLowerCase()}.`
   const mod = a.moderator
   if (mod && mod.id !== guild.ownerId && a.type !== 'note') {
-    if (mod.roles.highest.comparePositionTo(member.roles.highest) <= 0) return `Your highest role has to be above that of ${member.displayName}.`
+    if (settings.useHierarchy && mod.roles.highest.comparePositionTo(member.roles.highest) <= 0) return `Your highest role has to be above that of ${member.displayName}.`
     const setup = await staffSetup(guild.id)
     const theirs = rankRole(setup, member)
     const mine = rankRole(setup, mod)
@@ -170,7 +186,7 @@ async function carryOut(guild: Guild, settings: ModSettings, a: Action, member: 
     case 'mute':
       if (!member) throw new CommandError('They are not in this server.')
       if (settings.muteRoleId) await member.roles.add(settings.muteRoleId, audit)
-      else await member.timeout(Math.min(seconds || settings.defaultMuteMinutes * 60, MAX_TIMEOUT) * 1000, audit)
+      else await member.timeout(Math.min(seconds || defaultMinutes(settings, 'mute') * 60, MAX_TIMEOUT) * 1000, audit)
       return
     case 'unmute':
       if (!member) throw new CommandError('They are not in this server.')
@@ -195,6 +211,9 @@ async function carryOut(guild: Guild, settings: ModSettings, a: Action, member: 
   }
 }
 
+/** How long a mute or temporary ban lasts when the moderator gives no length. */
+export const defaultMinutes = (settings: ModSettings, type: 'mute' | 'tempban') => settings.perType[type].minutes || (type === 'mute' ? settings.defaultMuteMinutes : 0)
+
 /** A reason by short name: "spam" becomes "Spamming". Anything else stays as it is. */
 export function expandReason(settings: ModSettings, reason: string): string {
   const [first, ...rest] = reason.trim().split(/\s+/)
@@ -209,27 +228,37 @@ export function expandReason(settings: ModSettings, reason: string): string {
 export async function punish(guild: Guild, a: Action): Promise<CaseView> {
   const { settings } = await modSetup(guild.id)
   const member = await guild.members.fetch(a.user.id).catch(() => null)
-  const reason = expandReason(settings, a.reason ?? '').slice(0, 1000)
-  if (settings.requireReason && !reason && a.moderator && a.type !== 'unban' && a.type !== 'unmute') throw new CommandError('Give a reason.')
+  const given = expandReason(settings, a.reason ?? '').slice(0, 1000)
+  const per = isPunishment(a.type) ? settings.perType[a.type] : null
+  if (!given && a.moderator && a.type !== 'unban' && a.type !== 'unmute' && a.type !== 'note' && (settings.requireReason || per?.forceReason)) throw new CommandError('Give a reason.')
+  const reason = given || per?.reason || ''
   const problem = await refusal(guild, settings, a, member)
   if (problem) throw new CommandError(problem)
   if (['mute', 'kick'].includes(a.type) && !member) throw new CommandError(`${a.user.username} is not in this server.`)
   if (a.type === 'unban' && !(await guild.bans.fetch(a.user.id).catch(() => null))) throw new CommandError(`${a.user.username} isn't banned.`)
   if (a.moderator && (await overLimit(guild, a.moderator, a.type))) throw new CommandError('You did too many bans and kicks in the last hour. The admins were told.')
 
-  const duration = a.type === 'mute' ? a.duration || settings.defaultMuteMinutes * 60 : a.type === 'tempban' ? a.duration || null : null
+  const duration = a.type === 'mute' ? a.duration || defaultMinutes(settings, 'mute') * 60 : a.type === 'tempban' ? a.duration || (settings.perType.tempban.minutes * 60 || null) : null
   if (a.type === 'tempban' && !duration) throw new CommandError('A temporary ban needs a length, like 7d.')
   if (a.type === 'mute' && !settings.muteRoleId && duration! > MAX_TIMEOUT) throw new CommandError('A timeout can be at most 28 days. Choose a mute role in the moderation settings for longer mutes.')
 
   const { settings: staff } = await staffSetup(guild.id)
   const pending = a.type === 'ban' && staff.safety.twoPersonBans && !!a.moderator && !a.approved && !managesServer(a.moderator)
 
+  // Their last message is the proof when nothing else is.
+  let evidence = a.evidence ?? {}
+  if (!evidence.content && !evidence.messageUrl && settings.history.keep && a.type !== 'unban' && a.type !== 'unmute') {
+    const last = lastMessage(guild.id, a.user.id)
+    if (last) evidence = { content: last.content, messageUrl: last.url, verified: true }
+  }
+  const history = settings.history.keep ? historyOf(guild.id, a.user.id, settings.history.deleted) : []
+
   const number = await nextNumber(guild.id)
   const row = await prisma.modCase.create({
     data: {
       guildId: guild.id, number, type: a.type, userId: a.user.id, userName: a.user.username,
       moderatorId: a.moderator?.id ?? null, moderatorName: a.moderator?.displayName ?? 'Tutla Assistant',
-      reason, evidence: (a.evidence ?? {}) as Prisma.InputJsonValue, duration,
+      reason, evidence: evidence as Prisma.InputJsonValue, history: history as unknown as Prisma.InputJsonValue, duration,
       expiresAt: duration ? new Date(Date.now() + duration * 1000) : null,
       status: pending ? 'pending' : a.type === 'unban' || a.type === 'unmute' ? 'expired' : 'active', auto: a.auto ?? null,
     },
@@ -254,6 +283,7 @@ export async function punish(guild: Guild, a: Action): Promise<CaseView> {
   if (a.type === 'unmute') await prisma.modCase.updateMany({ where: { guildId: guild.id, userId: a.user.id, type: 'mute', status: 'active' }, data: { status: 'expired' } })
   if (a.type === 'unban') await prisma.modCase.updateMany({ where: { guildId: guild.id, userId: a.user.id, type: { in: ['ban', 'tempban'] }, status: 'active' }, data: { status: 'expired' } })
 
+  if (settings.deleteProof && a.proofMessage?.deletable) await a.proofMessage.delete().catch(() => null)
   await postLog(guild, settings, view)
   if (a.moderator) trackSafely(guild, a.moderator, `case:${a.type}`)
   if (a.type === 'warn') await applyRules(guild, settings, a.user).catch((err) => console.error('Punishment rules failed:', err))
@@ -355,6 +385,31 @@ export async function changeDuration(guild: Guild, number: number, seconds: numb
   return caseView(row)
 }
 
+/** Add proof to a case: a link, or what a screenshot shows. */
+export async function setProof(guild: Guild, number: number, proof: string): Promise<CaseView> {
+  const c = await findCase(guild.id, number)
+  const row = await prisma.modCase.update({ where: { id: c.id }, data: { proof: proof.trim().slice(0, 1000) } })
+  await updateLog(guild, row)
+  return caseView(row)
+}
+
+/** A note of staff about a case. */
+export async function addCaseNote(guild: Guild, number: number, by: { id: string | null; name: string }, text: string): Promise<CaseView> {
+  const c = await findCase(guild.id, number)
+  const note = text.trim().slice(0, 500)
+  if (!note) throw new CommandError('Write the note.')
+  const notes = [...(Array.isArray(c.notes) ? (c.notes as unknown as CaseNote[]) : []), { byId: by.id, byName: by.name, text: note, at: new Date().toISOString() }].slice(-50)
+  const row = await prisma.modCase.update({ where: { id: c.id }, data: { notes: notes as unknown as Prisma.InputJsonValue } })
+  await updateLog(guild, row)
+  return caseView(row)
+}
+
+/** Close all active warnings of a member, like unwarn without a case number. */
+export async function clearWarnings(guild: Guild, userId: string, actor: GuildMember | null, reason: string): Promise<number> {
+  const { count } = await prisma.modCase.updateMany({ where: { guildId: guild.id, userId, type: 'warn', status: 'active' }, data: { status: 'pardoned', pardonedBy: actor?.id ?? null, pardonReason: reason.slice(0, 500) || 'All warnings cleared', pardonedAt: new Date() } })
+  return count
+}
+
 export async function editReason(guild: Guild, number: number, reason: string): Promise<CaseView> {
   const c = await findCase(guild.id, number)
   const { settings } = await modSetup(guild.id)
@@ -389,6 +444,10 @@ export async function expireCases(guild: Guild): Promise<void> {
     if (c.type === 'mute' && settings.muteRoleId) {
       const member = await guild.members.fetch(c.userId).catch(() => null)
       await member?.roles.remove(settings.muteRoleId, `Case ${c.number} ended`).catch(() => null)
+    }
+    if (settings.logExpired && (c.type === 'mute' || c.type === 'tempban')) {
+      const channel = settings.logChannelId ? guild.channels.cache.get(settings.logChannelId) : undefined
+      if (channel?.isTextBased()) await channel.send({ content: `⏱️ The ${c.type === 'mute' ? 'mute' : 'ban'} of <@${c.userId}> (${c.userName}) from case ${c.number} ended.`, allowedMentions: NO_PINGS }).catch(() => null)
     }
   }
   if (settings.warnExpiryDays) {
