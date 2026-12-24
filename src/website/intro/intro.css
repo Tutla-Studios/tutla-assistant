@@ -32,9 +32,9 @@ html:has(:target) .intro:not([data-ready]) { display: none; }
 .intro-track::-webkit-scrollbar { display: none; }
 .intro-page { position: relative; flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
 .intro-text { position: absolute; left: max(var(--pad), 6vw, 50vw - 780px); top: 46%; width: min(37vw, 620px); translate: 0 -50%; }
-.intro-text h2 { margin: 0 0 0.45em; font-size: clamp(1.7rem, 3.7vw, 4rem); font-weight: 800; line-height: 1.08; letter-spacing: -0.04em; text-wrap: balance; }
+.intro-text .intro-title { margin: 0 0 0.45em; color: inherit; font-size: clamp(1.7rem, 3.7vw, 4rem); font-weight: 800; line-height: 1.08; letter-spacing: -0.04em; text-wrap: balance; }
 .intro-text p { margin: 0; color: #5f442f; font-size: clamp(0.95rem, 1.35vw, 1.3rem); line-height: 1.6; text-wrap: pretty; }
-.intro-page:first-child h2 { animation: intro-in 0.7s 0.1s var(--ease-spring) both; }
+.intro-page:first-child .intro-title { animation: intro-in 0.7s 0.1s var(--ease-spring) both; }
 .intro-page:first-child p { animation: intro-in 0.7s 1.7s var(--ease-spring) both; }
 @keyframes intro-in { from { opacity: 0; transform: translateY(22px); } }
 
@@ -69,7 +69,7 @@ html:has(:target) .intro:not([data-ready]) { display: none; }
   /* A little wider than the screen: there is nothing at its edges. */
   .intro-stage { left: -12px; right: -12px; top: var(--from); bottom: auto; height: var(--stage); }
   .intro-text { top: calc(var(--from) + var(--stage) + 2.5dvh); left: var(--pad); right: var(--pad); width: auto; max-width: 620px; margin-inline: auto; translate: none; text-align: center; }
-  .intro-text h2 { font-size: clamp(1.45rem, 6.4vw, 3rem); }
+  .intro-text .intro-title { font-size: clamp(1.45rem, 6.4vw, 3rem); }
   .intro-text p { font-size: clamp(0.88rem, 3.6vw, 1.2rem); line-height: 1.5; }
   .intro-bar { left: var(--pad); right: var(--pad); }
 }
@@ -84,7 +84,7 @@ html:has(:target) .intro:not([data-ready]) { display: none; }
 /* A phone on its side. */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .intro-stage { top: 34px; bottom: 34px; }
-  .intro-text h2 { font-size: clamp(1.2rem, 3.4vw, 1.8rem); }
+  .intro-text .intro-title { font-size: clamp(1.2rem, 3.4vw, 1.8rem); }
   .intro-text p { font-size: 0.84rem; line-height: 1.45; }
   .intro-bar.top { top: 4px; }
   .intro-bar.bottom { bottom: 4px; }

@@ -1,10 +1,11 @@
 import { cookies } from 'next/headers'
 import { connection } from 'next/server'
 import { getGuides } from '@/lib/site/guides'
-import { pageMeta, SITE_NAME } from '@/lib/site/seo'
+import { ids, pageMeta, SITE_NAME } from '@/lib/site/seo'
 import { premiumUrl, siteUrl } from '@/lib/site/urls'
 import { getCatalog, getCategories } from '@/website/commands/catalog'
 import { CATEGORIES, CommandCategory } from '@/bot/command'
+import { FAQ } from '@/website/home/faq'
 import Home from '@/website/home/home'
 import { COOKIE } from '@/website/intro/cookie'
 import { JsonLd } from '@/website/shared/json-ld'
@@ -20,17 +21,22 @@ const FIRST = [CommandCategory.Music, CommandCategory.Image, CommandCategory.AI,
 
 const DESCRIPTION = 'A free, open source Discord bot for your server: tickets, applications, levels, moderation, giveaways and image editing. Set it up on a web dashboard.'
 
-export const metadata = pageMeta({ title: 'Tutla Assistant: Free Discord Bot for Tickets, Levels and More', description: DESCRIPTION, path: '/', absolute: true, ownImage: true })
+export const metadata = pageMeta({ title: 'Tutla Assistant: Free Discord Bot for Tickets, Levels & More', description: DESCRIPTION, path: '/', absolute: true, ownImage: true })
 
 const structuredData = () => ({
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'Organization', '@id': 'https://tutla.net/#organization', name: 'Tutla', url: 'https://tutla.net', sameAs: [DISCORD, 'https://github.com/Tutla-Studios'] },
-    { '@type': 'WebSite', '@id': `${siteUrl()}/#website`, name: SITE_NAME, url: siteUrl(), publisher: { '@id': 'https://tutla.net/#organization' } },
+    { '@type': 'Organization', '@id': ids.organization, name: 'Tutla', url: 'https://tutla.net', sameAs: [DISCORD, 'https://github.com/Tutla-Studios'] },
+    { '@type': 'WebSite', '@id': ids.website(), name: SITE_NAME, url: siteUrl(), inLanguage: 'en', publisher: { '@id': ids.organization } },
+    { '@type': 'WebPage', '@id': `${siteUrl()}/#webpage`, url: siteUrl(), name: SITE_NAME, description: DESCRIPTION, isPartOf: { '@id': ids.website() }, about: { '@id': ids.app() } },
     {
-      '@type': 'SoftwareApplication', '@id': `${siteUrl()}/#app`, name: SITE_NAME, url: siteUrl(), description: DESCRIPTION,
+      '@type': 'SoftwareApplication', '@id': ids.app(), name: SITE_NAME, url: siteUrl(), description: DESCRIPTION,
       applicationCategory: 'CommunicationApplication', operatingSystem: 'Discord', image: `${siteUrl()}/opengraph-image`, sameAs: GITHUB,
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, author: { '@id': 'https://tutla.net/#organization' },
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, author: { '@id': ids.organization },
+    },
+    {
+      '@type': 'FAQPage', '@id': `${siteUrl()}/#faq`, isPartOf: { '@id': `${siteUrl()}/#webpage` },
+      mainEntity: FAQ.map((q) => ({ '@type': 'Question', name: q.title, acceptedAnswer: { '@type': 'Answer', text: q.content } })),
     },
   ],
 })

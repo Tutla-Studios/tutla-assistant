@@ -4,18 +4,16 @@ import { connection } from 'next/server'
 import { Button } from '@tutla/design'
 import { PREMIUM_DAILY_COINS, PREMIUM_DAILY_XP } from '@/systems/economy/commands/daily'
 import { OPS } from '@/systems/studio/ops'
-import { breadcrumbs, pageMeta } from '@/lib/site/seo'
+import { pageData, pageMeta } from '@/lib/site/seo'
 import { shopUrl } from '@/lib/site/urls'
 import { getCatalog, getCommandPages } from '@/website/commands/catalog'
 import { Block, Card, grid, PageTitle } from '@/website/shared/content'
 import { JsonLd } from '@/website/shared/json-ld'
 import { Shell } from '@/website/shared/shell'
 
-export const metadata = pageMeta({
-  title: 'Tutla Premium for Discord',
-  description: 'Everything Tutla Premium unlocks in Tutla Assistant: premium commands, the music player, image studio tools, regex filters for moderation and bigger daily rewards.',
-  path: '/premium',
-})
+const DESCRIPTION = 'What Tutla Premium unlocks in Tutla Assistant: premium commands, the music player, image studio tools, regex filters and bigger daily rewards.'
+
+export const metadata = pageMeta({ title: 'Tutla Premium for Discord', description: DESCRIPTION, path: '/premium', ownImage: true })
 
 export default async function Page() {
   // The shop address is read at runtime.
@@ -32,7 +30,7 @@ export default async function Page() {
 
   return (
     <Shell>
-      <JsonLd data={breadcrumbs(['Premium', '/premium'])} />
+      <JsonLd data={pageData({ trail: [['Premium', '/premium']], description: DESCRIPTION })} />
       <PageTitle intro="Tutla Premium unlocks the music player, extra commands, more image studio tools and more in Tutla Assistant. It comes with Tutla Assistant Premium, and with every Tutla plan.">
         Tutla Premium
       </PageTitle>

@@ -71,7 +71,10 @@ The guides on [assistant.tutla.net/guides](https://assistant.tutla.net/guides) a
 
 ## Search engines
 
-- `pageMeta()` in `src/lib/site/seo.ts` makes the title, description, canonical address and link preview of a page. Use it on every public page.
+- `pageMeta()` in `src/lib/site/seo.ts` makes the title, description, canonical address and link preview of a page. Use it on every public page. In development it warns when the title is over 60 characters (with ` · Tutla Assistant`) or the description over 160.
+- `pageData()` next to it makes the structured data of a page: its breadcrumbs, the pages it lists and its questions. Put it in `<JsonLd>`. The homepage describes the site, the bot and Tutla, and every other page points to them.
+- `/llms.txt` sums up the features, commands and guides for AI assistants. It is made from the same lists, so it doesn't need changing.
+- Set `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` to verify the site in Google Search Console and Bing Webmaster Tools, then submit `/sitemap.xml` in both.
 - Pages for people who are signed in have `robots: NOINDEX`.
 - Features are listed in `src/website/features/list.ts`, and their text is in `content.ts` next to it. A new one also needs its tag in `QuickTags.tsx` of the tutla.net repository.
 - Every command gets a page from its own description and options. Commands in the Fun and Bot categories are kept out of search results.

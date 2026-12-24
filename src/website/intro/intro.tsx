@@ -128,7 +128,8 @@ export function Intro({ onCovered, onDone }: { onCovered: () => void; onDone: ()
       <div ref={scroller} className="intro-track" tabIndex={-1}>
         {acts.map((act, i) => (
           <section key={act.title} className="intro-page" aria-label={`${i + 1} of ${acts.length}`}>
-            <div className="intro-text"><h2>{act.title}</h2><p>{act.text}</p></div>
+            {/* Not headings: they come before the h1 of the page, which is the real start of it. */}
+            <div className="intro-text"><p className="intro-title">{act.title}</p><p>{act.text}</p></div>
           </section>
         ))}
         <div className="intro-page" />

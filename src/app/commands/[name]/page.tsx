@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { connection } from 'next/server'
 import { notFound } from 'next/navigation'
 import { Breadcrumbs, Code } from '@tutla/design'
-import { breadcrumbs, pageMeta } from '@/lib/site/seo'
+import { pageData, pageMeta } from '@/lib/site/seo'
 import { AddButtons, Block, Card, grid, PageTitle } from '@/website/shared/content'
 import { CONTENT, featureOf } from '@/website/features/content'
 import { FEATURES } from '@/website/features/list'
@@ -45,7 +45,7 @@ export default async function Page({ params }: PageProps<'/commands/[name]'>) {
 
   return (
     <Shell>
-      <JsonLd data={breadcrumbs(['Commands', '/commands'], [`/${name}`, `/commands/${name}`])} />
+      <JsonLd data={pageData({ trail: [['Commands', '/commands'], [`/${name}`, `/commands/${name}`]], description: sentence(description) })} />
       <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Commands', href: '/commands' }, { label: `/${name}` }]} style={{ marginBottom: 20 }} />
       <PageTitle intro={sentence(description)}>/{name}</PageTitle>
       <AddButtons />

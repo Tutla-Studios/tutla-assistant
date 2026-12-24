@@ -4,7 +4,7 @@ import { connection } from 'next/server'
 import { notFound } from 'next/navigation'
 import { Breadcrumbs, Panel } from '@tutla/design'
 import { getGuides } from '@/lib/site/guides'
-import { breadcrumbs, pageMeta } from '@/lib/site/seo'
+import { pageData, pageMeta } from '@/lib/site/seo'
 import { premiumUrl } from '@/lib/site/urls'
 import { getCommandPages } from '@/website/commands/catalog'
 import { AddButtons, Block, Card, grid, GuideCards, PageTitle } from '@/website/shared/content'
@@ -34,14 +34,14 @@ export default async function Page({ params }: PageProps<'/features/[slug]'>) {
   // The invite links need DISCORD_CLIENT_ID, which isn't there yet during the build.
   await connection()
   const { slug, name, title } = await find(params)
-  const { intro, points, steps, cost, faq, commands, related } = CONTENT[slug]
+  const { description, intro, points, steps, cost, faq, commands, related } = CONTENT[slug]
   const Scene = SCENES[slug]
   const own = getCommandPages().filter((c) => commands.includes(c.name))
   const guides = (await getGuides()).filter((g) => g.tags.includes(slug))
 
   return (
     <Shell>
-      <JsonLd data={breadcrumbs(['Features', '/features'], [name, `/features/${slug}`])} />
+      <JsonLd data={pageData({ trail: [['Features', '/features'], [title, `/features/${slug}`]], description, faq })} />
       <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Features', href: '/features' }, { label: name }]} style={{ marginBottom: 20 }} />
       <div style={Scene && { display: 'grid', gap: 32, alignItems: 'center', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))' }}>
         <div>
