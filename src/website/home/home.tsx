@@ -17,7 +17,7 @@ import {
   IconBan, IconBot, IconChat, IconClock, IconGift, IconLog, IconPointer, IconServer, IconShield, IconSpark, IconStar, IconTerminal, IconTrash,
   IconVariable, NamedIcon,
 } from '@/website/shared/icons'
-import { ChatScene, EmbedScene, FormScene, LevelScene, MusicScene, StudioScene, TicketScene } from './previews'
+import { ChatScene, EmbedScene, FormScene, LevelScene, MusicScene, StaffScene, StudioScene, TicketScene, WarnScene } from './previews'
 import { Intro } from '@/website/intro/intro'
 import { COOKIE } from '@/website/intro/cookie'
 import { setCovered } from '@/website/live/motion'
@@ -81,10 +81,22 @@ const more: CSSProperties = { color: 'var(--text-gold-soft)' }
 const stagger = (i: number) => ((i % 4) + 1) as 1 | 2 | 3 | 4
 
 /** What the headline types. */
-const TYPED = ['Tickets.', 'Applications.', 'Levels.', 'Image studio.', 'Music player.', 'Embeds.', 'Giveaways.', 'Moderation.']
+const TYPED = ['Staff management.', 'Moderation cases.', 'Tickets.', 'Applications.', 'Levels.', 'Image studio.', 'Music player.', 'Embeds.', 'Giveaways.']
 
 // What only this bot does, or does a lot of, comes first. The basics stay out: there is a page with every command.
 const SHOWCASE = [
+  {
+    title: 'Staff management',
+    slug: 'staff-management',
+    desc: 'Points for the work your staff really do, a staff ladder with promotions and demotions, quotas, leave and shifts, and a page where each of them sees how to climb. 🔮',
+    Scene: StaffScene,
+  },
+  {
+    title: 'Moderation with cases',
+    slug: 'moderation',
+    desc: 'Reply with !!warn to warn someone and keep their message as evidence. Punishment rules, appeals, automod and a searchable history of every case.',
+    Scene: WarnScene,
+  },
   {
     title: 'Music player',
     slug: 'music',
@@ -211,7 +223,7 @@ export default function Home({ intro, clientId, categories, highlights, commandC
               lineHeight: 'var(--lh-relaxed)',
             }}
           >
-            Tickets, applications, levels, moderation, an image editor, a music player and {commandCount} commands in one bot.
+            Staff management, moderation with cases, tickets, applications, levels, an image editor, a music player and {commandCount} commands in one bot.
             Use it in any chat, or run your whole server with it.
           </p>
           <Reveal delay={3}>

@@ -12,6 +12,8 @@ import { OPS } from '@/systems/studio/ops'
 import { FORM_LIMITS } from '@/systems/forms/types'
 import { MAX_LEVEL } from '@/systems/levels/types'
 import { LIMITS } from '@/lib/messages/message-spec'
+import { MAX_TOPICS } from '@/systems/support/types'
+import { CASE_TYPE_KEYS } from '@/systems/staff/types'
 import type { FeatureSlug } from './list'
 
 export interface FeatureContent {
@@ -35,6 +37,38 @@ const dashboard = (page: string) => `Open the dashboard on this site, sign in, c
 const premiumTools = OPS.filter((o) => o.premium).map((o) => o.label)
 
 export const CONTENT: Record<FeatureSlug, FeatureContent> = {
+  'staff-management': {
+    description: 'Discord staff management bot: points for real work, a staff ladder with promotions, quotas, leave, shifts and reviews, and a dashboard for every staff member.',
+    intro: 'Know who on your staff does the work. Tutla Assistant counts what each of them does, moves them up the ladder you design, and shows everyone what they need for the next rank.',
+    points: [
+      { title: 'Points for real work', text: `Messages, time in voice, tickets claimed and closed, applications reviewed, giveaways hosted, support given, and each of the ${CASE_TYPE_KEYS.length} kinds of moderation case. You choose what each is worth, also per channel.` },
+      { title: 'A staff ladder that can branch', text: 'Put your staff roles in order, with the points to reach each one and to keep it. A role can lead to several others, like Moderator or Developer after Helper.' },
+      { title: 'Promotions and demotions', text: 'Suggested to admins with Approve and Deny buttons, or done by themselves. Announced in a channel and in a direct message, with messages you write.' },
+      { title: 'A page for every staff member', text: 'Staff who sign in see their own points, rank, quota and what they need to keep their rank or climb. Admins see everyone, with notes and a CSV export.' },
+      { title: 'Quotas, leave and shifts', text: 'Weekly or monthly quotas with reminders. Leave of absence that pauses them. Clocking in and out, with a role while on duty.' },
+      { title: 'Reviews, awards and onboarding', text: 'Ratings after tickets and from other staff, staff member of the week, milestone badges, and a checklist and quiz for new staff.' },
+      { title: 'Staff commands', text: 'Staff roles decide who may warn, mute, kick, ban, pardon, see cases, send support messages and more, with or without Discord permissions.' },
+      { title: 'Support messages', text: `Up to ${MAX_TOPICS} saved answers with embeds, sent with /support or !!support rules @member, to the channel or privately.` },
+    ],
+    steps: [
+      ADD,
+      'Turn on Tutla Premium for the server in Settings. It stays on while you have premium.',
+      dashboard('Staff management, then Roles & ladder'),
+      'Start from a ready-made ladder, or add your own staff roles with what they may do.',
+      'Open Scoring to choose what each action is worth, and Automation for promotions, quotas and the rest.',
+      'Your staff sign in to the dashboard to see their progress, or use /staff stats in Discord.',
+    ],
+    cost: 'Part of Tutla Premium. An admin with premium turns it on for a server, and every member of that server gets it while they keep their premium.',
+    faq: [
+      { question: 'Who counts as staff?', answer: 'Members with one of the staff roles you add, and the people on the team of the server in the dashboard. You can limit what team members may do.' },
+      { question: 'Can staff see each other?', answer: 'Only if you allow it. By default each staff member sees their own page, and the leaderboard if you turn it on.' },
+      { question: 'Do old points change when I change what things are worth?', answer: 'No. Points are worked out when something happens, so a change only counts from then on.' },
+      { question: 'Can a promotion happen without me?', answer: 'Only if you choose that. By default the bot suggests it and an admin approves. Each role can also always need approval.' },
+      { question: 'Can I keep the settings to myself?', answer: 'Yes. The owner of the server can make the staff settings owner-only, so other admins can see them but not change them.' },
+    ],
+    commands: ['staff', 'support', 'mod'],
+    related: ['moderation', 'tickets', 'applications'],
+  },
   tickets: {
     description: `Free Discord ticket bot with private threads or channels, claiming, transcripts and a web dashboard. Up to ${MAX_PANELS} ticket panels per server.`,
     intro: 'Members press a button and get a private place to talk to your staff. You design the panel on the web and answer in Discord.',
@@ -117,31 +151,36 @@ export const CONTENT: Record<FeatureSlug, FeatureContent> = {
     related: ['reaction-roles', 'giveaways', 'moderation'],
   },
   moderation: {
-    description: 'Free Discord moderation bot: automatic word filters, spam account bans, logs, and commands to ban, kick, time out and purge. Set up on the web.',
-    intro: 'Filter messages, stop spam accounts as they join, and see what happened in your server afterwards.',
+    description: 'Free Discord moderation bot with cases: warn, mute and ban with evidence, punishment rules, appeals, automod, raid protection and logs, set up on the web.',
+    intro: 'Every warning, mute, kick and ban is a numbered case with its reason and evidence. Search them on the web, pardon them, and let rules and automod do the rest.',
     points: [
-      { title: 'Auto delete', text: 'Delete swear words, odd characters, or words and phrases of your own. Every rule has its own channels, delay and warning.' },
-      { title: 'Autoban', text: 'Checks the age, avatar and name of accounts as they join. You choose how many signs are needed, and whether to ban, kick or time out.' },
-      { title: 'Logging', text: 'Deleted and edited messages, joins, bans, role changes and more, in the channels you choose.' },
-      { title: 'Commands', text: 'Ban, kick, time out, give roles, and delete up to 100 messages at once with /admin.' },
-      { title: 'Warnings', text: 'Tell members why their message is gone, in a message that removes itself.' },
-      { title: 'Staff are left alone', text: 'Message rules skip everyone with a moderation permission.' },
+      { title: 'Warn by replying', text: 'Reply to a message with !!warn spam. Its author is warned, and the message is kept as evidence, even after it is deleted.' },
+      { title: 'Cases', text: 'Warnings, mutes, kicks, softbans, temporary bans, bans and notes, each with a number. Pardon them, change their length or reason, and download them all.' },
+      { title: 'Punishment rules', text: 'Three warnings in 30 days means a one-hour mute, five means a ban: you choose. Warnings stop counting after the days you set.' },
+      { title: 'Automod', text: 'Spam, repeated messages, capitals, mass mentions, emojis, invites, links, zalgo, walls of text, files and words of your own, with what to do for each. Also after Discord\'s own AutoMod. Needs Premium.' },
+      { title: 'Raid protection', text: 'When many accounts join at once, staff are told, and new accounts can be timed out, kicked or banned for a while. Autoban checks every account as it joins.' },
+      { title: 'Appeals', text: 'Members get a button in the message about their case. Staff accept or deny the appeal, and the member is told.' },
+      { title: 'Safe for big teams', text: 'Protected roles, role order, a limit on bans per hour, and bans that need a second staff member.' },
+      { title: 'Also done in Discord', text: 'Bans, kicks and timeouts done without the bot become cases too, so the history is complete.' },
+      { title: 'Your own command names', text: 'Change the prefix, give commands short names like !!w, and choose who may use each command and where.' },
+      { title: 'Auto delete and logs', text: 'Delete swear words and phrases of your own, and log deleted and edited messages, joins, bans and more.' },
     ],
     steps: [
       ADD,
-      dashboard('Auto delete'),
-      'Press "New rule", choose what to filter and where, and save.',
-      'Open Autoban to choose the signs of a spam account and what happens to it.',
-      'Open Logging and choose a channel for your logs.',
+      dashboard('Moderation settings'),
+      'Choose a channel for cases, the messages members get, and your punishment rules.',
+      'Give your staff roles the moderation permissions in Staff management, or use Discord\'s own permissions.',
+      'Reply to a message with !!warn and a reason, or use /mod warn.',
     ],
-    cost: `Free, with up to ${MAX_RULES} auto delete rules. Only regex filters need Tutla Premium.`,
+    cost: `Free: cases, warnings, punishment rules, appeals, and up to ${MAX_RULES} auto delete rules. Automod and regex filters need Tutla Premium for the server.`,
     faq: [
-      { question: 'Who can use the moderation commands?', answer: 'Members with the matching Discord permission, such as Ban Members for /admin ban. Their highest role also has to be above the one of the person they act on.' },
-      { question: 'Can a rule apply to one channel only?', answer: 'Yes. Choose the channels of a rule, or leave them empty for the whole server.' },
-      { question: 'Will autoban remove real people?', answer: 'It can, if you are strict. Ask for more than one sign, use a timeout instead of a ban to start with, and have it report to a channel.' },
+      { question: 'Who can use the moderation commands?', answer: 'Staff roles with that permission, and members with the matching Discord permission, such as Ban Members for /mod ban. Their highest role has to be above the one of the person they act on.' },
+      { question: 'What is the prefix?', answer: '!! unless you change it in Settings. Every command also works as a slash command, like /mod warn.' },
+      { question: 'Can a warning be taken back?', answer: 'Yes. Pardon it with !!pardon and its number, or on the Cases page. It then no longer counts for the punishment rules.' },
+      { question: 'Can a rule apply to one channel only?', answer: 'Yes. Every automod module and auto delete rule can leave out roles and channels.' },
     ],
-    commands: ['admin', 'logging'],
-    related: ['tickets', 'levels', 'applications'],
+    commands: ['mod', 'logging'],
+    related: ['staff-management', 'tickets', 'levels'],
   },
   'reaction-roles': {
     description: 'Free Discord reaction roles with buttons, menus or emoji reactions. Let members pick any number of roles or only one. Set up on a web dashboard.',
@@ -244,6 +283,8 @@ export const CONTENT: Record<FeatureSlug, FeatureContent> = {
       { title: 'Queue', text: 'See what comes next, shuffle it, or take songs out.' },
       { title: 'Loop', text: 'Repeat one song or the whole queue.' },
       { title: 'Buttons', text: 'Pause, skip and stop from the message of the player. Only people in the voice channel can use them.' },
+      { title: 'DJ roles', text: 'Choose who may skip, stop and change the queue, or also who may play. Anyone may still skip their own song.' },
+      { title: 'Blacklist', text: 'Block songs, words in titles, and members. Staff can block things with /player blacklist, and the queue is cleaned at once.' },
     ],
     steps: [
       ADD,

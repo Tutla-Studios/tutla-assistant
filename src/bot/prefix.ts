@@ -11,10 +11,14 @@ import { getSetting, serverHasPremium } from '@/lib/discord/servers'
 import { AdminLevel } from '@/lib/account/admin-levels'
 import { premiumUrl, siteUrl } from '@/lib/site/urls'
 import { DEFAULT_PREFIX, PREFIX } from '@/systems/settings'
+import { ruleProblem } from '@/systems/moderation/rules'
+import { modSetup } from '@/systems/moderation/cases'
 
 interface Entry {
   command: Command
   prefix: PrefixCommand
+  /** Its own name, as in the registry. */
+  name: string
 }
 
 /** By name and alias, in lower case. */
@@ -24,7 +28,7 @@ for (const command of commands.values()) {
     for (const key of [name, ...(prefix.aliases ?? [])]) {
       const k = key.toLowerCase()
       if (registry.has(k)) console.warn(`Text command "${k}" is defined twice; /${command.data.name} wins.`)
-      registry.set(k, { command, prefix })
+      registry.set(k, { command, prefix, name })
     }
   }
 }
@@ -37,6 +41,12 @@ export async function serverPrefix(guildId: string): Promise<string> {
   return typeof value === 'string' && value ? value : DEFAULT_PREFIX
 }
 
+/** A command by one of the names a server gave it in the moderation settings. */
+async function serverAlias(guildId: string, name: string): Promise<Entry | undefined> {
+  const { settings } = await modSetup(guildId)
+  for (const [command, aliases] of Object.entries(settings.aliases)) if (aliases.includes(name)) return registry.get(command)
+}
+
 /** Runs the message as a text command if it is one. True when it was. */
 export async function runPrefixCommand(message: Message): Promise<boolean> {
   if (!registry.size || !message.inGuild() || message.author.bot || !message.content) return false
@@ -45,7 +55,7 @@ export async function runPrefixCommand(message: Message): Promise<boolean> {
 
   const body = message.content.slice(prefix.length)
   const name = body.match(/^\S+/)?.[0]
-  const entry = name && registry.get(name.toLowerCase())
+  const entry = name && (registry.get(name.toLowerCase()) ?? (await serverAlias(message.guildId, name.toLowerCase())))
   if (!entry) return false
   const rest = body.slice(name.length).trim()
 
@@ -58,6 +68,8 @@ export async function runPrefixCommand(message: Message): Promise<boolean> {
     const user = await prisma.discordUser.findUnique({ where: { id: message.author.id } })
 
     if (user?.banned && (await adminLevel(message.author.id)) < AdminLevel.Admin) return true
+    const problem = await ruleProblem(member, message.channel, [entry.name, [entry.command.data.name, entry.prefix.subcommand].filter(Boolean).join(' ')], 'text')
+    if (problem) throw new CommandError(problem)
     if (!(await hasCommandPermission(message.author.id, member, member.permissions, meta))) throw new CommandError(missingPermission(meta))
     if (meta.premium === 'server' && !(await serverHasPremium(message.guild)).active) {
       throw new CommandError(`🔮 This needs **Tutla Premium** for this server. An administrator with premium can activate it in the dashboard: <${siteUrl()}/dashboard/${message.guildId}?tab=settings>`)
@@ -90,3 +102,6 @@ export async function runPrefixCommand(message: Message): Promise<boolean> {
   }
   return true
 }
+
+/** The names of all text commands, without their aliases. */
+export const textCommands = (): string[] => [...new Set([...registry.values()].map((e) => e.name))].sort()

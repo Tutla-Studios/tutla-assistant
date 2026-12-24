@@ -551,27 +551,307 @@ model ServerPremium {
   @@map("server_premium")
 }
 
-/// A Discord role whose members are staff, and what they may do. Permissions are in src/systems/staff/permissions.ts.
+/// A Discord role whose members are staff, what they may do, and where it is on the staff ladder.
+/// Permissions are in src/systems/staff/permissions.ts. The ladder is a tree: a role can be reached from several.
 model StaffRole {
   guildId     String
   roleId      String
   /// Permission keys
   permissions Json     @default("[]")
+  /// Higher is more senior. Also the order on the dashboard.
+  rank        Int      @default(0)
+  /// Whether it is on the ladder, or only gives permissions.
+  ladder      Boolean  @default(false)
+  /// The roles someone is promoted to this one from. Empty for the first rung.
+  parentIds   Json     @default("[]")
+  /// Points in the scoring window needed to be promoted to this role. Null: only by hand.
+  promoteAt   Int?
+  /// Points needed to keep it. Below that, a demotion is suggested. Null: never.
+  keepAt      Int?
+  /// A promotion to this role always needs someone to approve it, also when promotions are automatic.
+  approval    Boolean  @default(true)
+  /// What someone with this role has to do each quota period: { metric: amount }.
+  quota       Json     @default("{}")
+  /// Name of the branch it is on, like "Development". Only for showing the tree.
+  branch      String   @default("")
   createdAt   DateTime @default(now())
 
   @@id([guildId, roleId])
   @@map("staff_role")
 }
 
-/// How staff works in a server.
+/// How staff works in a server. `settings` is checked by src/systems/staff/settings.ts.
 model StaffConfig {
   guildId         String  @id
   /// What team members with a connected Discord account may do. Null means everything.
   teamPermissions Json?
   /// Only the owner of the server may change the staff settings, not other administrators.
   ownerOnly       Boolean @default(false)
+  settings        Json    @default("{}")
+  /// What the timers did last: { award, digest, quota } periods.
+  state           Json    @default("{}")
 
   @@map("staff_config")
+}
+
+/// What a staff member did on one day, for one metric. Points are worked out when it happens.
+model StaffStat {
+  guildId String
+  userId  String
+  /// Midnight UTC
+  day     DateTime @db.Date
+  /// Such as "messages", "support" or "case:warn". See src/systems/staff/metrics.ts.
+  metric  String
+  count   Int      @default(0)
+  points  Float    @default(0)
+
+  @@id([guildId, userId, day, metric])
+  @@index([guildId, day])
+  @@map("staff_stat")
+}
+
+/// A staff member of a server, with what isn't in their roles.
+model StaffMember {
+  guildId        String
+  userId         String
+  /// When they first got a staff role.
+  since          DateTime  @default(now())
+  /// On leave of absence until then. Their minimum and quota don't count meanwhile.
+  loaUntil       DateTime?
+  loaReason      String?
+  /// Waiting for someone to approve their leave.
+  loaPending     Boolean   @default(false)
+  /// Probation: only the probation permissions until then.
+  probationUntil DateTime?
+  /// When they finished onboarding (the checklist and quiz). Null while they haven't.
+  onboardedAt    DateTime?
+  lastActiveAt   DateTime?
+  /// The quota period they were last reminded for.
+  remindedFor    String?
+  /// Notes about them for admins only.
+  adminNotes     String    @default("")
+
+  @@id([guildId, userId])
+  @@map("staff_member")
+}
+
+/// Things that happened to staff: promotions, demotions, leave, awards, reviews, settings that changed.
+model StaffEvent {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  /// Who it is about. Null for things about the server, like changed settings.
+  userId    String?
+  /// Who did it. Null when the bot did it by itself.
+  actorId   String?
+  kind      String
+  data      Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([guildId, createdAt])
+  @@index([guildId, userId])
+  @@map("staff_event")
+}
+
+/// A promotion or demotion the bot thinks someone has earned, waiting for an answer.
+model StaffSuggestion {
+  id         Int       @id @default(autoincrement())
+  guildId    String
+  userId     String
+  /// "promote" or "demote"
+  kind       String
+  fromRoleId String?
+  /// Several, when the ladder branches there.
+  toRoleIds  Json      @default("[]")
+  points     Float     @default(0)
+  channelId  String?
+  messageId  String?
+  /// "open", "approved", "denied" or "gone"
+  status     String    @default("open")
+  decidedBy  String?
+  decidedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([guildId, status])
+  @@index([guildId, userId])
+  @@map("staff_suggestion")
+}
+
+/// Something staff have to do, given by an admin.
+model StaffTask {
+  id          Int       @id @default(autoincrement())
+  guildId     String
+  title       String
+  description String    @default("")
+  /// For one staff member, or everyone with a role, or all staff when both are null.
+  userId      String?
+  roleId      String?
+  dueAt       DateTime?
+  /// Who has done it: user IDs.
+  doneBy      Json      @default("[]")
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([guildId])
+  @@map("staff_task")
+}
+
+/// A rating of a staff member, by an admin, another staff member, or a member they helped.
+model StaffReview {
+  id         Int      @id @default(autoincrement())
+  guildId    String
+  userId     String
+  reviewerId String
+  /// "admin", "peer" or "member"
+  source     String
+  /// 1 to 5
+  rating     Int
+  comment    String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([guildId, userId])
+  @@map("staff_review")
+}
+
+/// A time a staff member was on duty.
+model StaffShift {
+  id      Int       @id @default(autoincrement())
+  guildId String
+  userId  String
+  start   DateTime  @default(now())
+  end     DateTime?
+
+  @@index([guildId, end])
+  @@index([guildId, userId])
+  @@map("staff_shift")
+}
+
+/// A moderation case: a warning, mute, kick, ban or note, with its evidence. Numbered per server.
+model ModCase {
+  id            Int       @id @default(autoincrement())
+  guildId       String
+  number        Int
+  /// See CASE_TYPES in src/systems/staff/types.ts
+  type          String
+  userId        String
+  userName      String
+  /// Null when the bot did it by itself.
+  moderatorId   String?
+  moderatorName String
+  reason        String    @default("")
+  /// { content, attachments, messageUrl } of what it is about
+  evidence      Json      @default("{}")
+  /// Seconds, for mutes and temporary bans.
+  duration      Int?
+  expiresAt     DateTime?
+  /// "active", "expired", "pardoned", "pending" (a ban waiting for a second staff member) or "denied"
+  status        String    @default("active")
+  /// What made it: "rule" (a punishment rule), "automod:<module>", "discord" (Discord's AutoMod), "manual" (done in Discord). Null by a moderator.
+  auto          String?
+  pardonedBy    String?
+  pardonReason  String?
+  pardonedAt    DateTime?
+  logChannelId  String?
+  logMessageId  String?
+  /// "open", "accepted" or "denied"
+  appealStatus  String?
+  appeal        String?
+  appealedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([guildId, number])
+  @@index([guildId, userId])
+  @@index([guildId, moderatorId])
+  @@index([status, expiresAt])
+  @@map("mod_case")
+}
+
+/// How moderation works in a server. `settings` is checked by src/systems/moderation/settings.ts.
+model ModConfig {
+  guildId  String @id
+  settings Json   @default("{}")
+  /// The number of the next case.
+  nextCase Int    @default(1)
+
+  @@map("mod_config")
+}
+
+/// Who may use which command where, and commands a server turned off.
+model CommandRule {
+  id        Int    @id @default(autoincrement())
+  guildId   String
+  /// "warn", "staff stats" or "*" for all.
+  command   String
+  /// Only these roles may use it. Empty: anyone who has the permission.
+  allowRoles    Json @default("[]")
+  denyRoles     Json @default("[]")
+  /// Only in these channels. Empty: everywhere.
+  allowChannels Json @default("[]")
+  denyChannels  Json @default("[]")
+  /// "both", "slash" or "text": which versions are on.
+  versions  String @default("both")
+
+  @@index([guildId])
+  @@map("command_rule")
+}
+
+/// Who may control the music in a server, and what may not be played there.
+model MusicConfig {
+  guildId   String @id
+  /// Members with one of these roles are DJs. Empty: everyone is.
+  djRoleIds Json   @default("[]")
+  /// "controls": only DJs may skip, stop and change the queue. "all": only DJs may also play.
+  djMode    String @default("controls")
+  /// Anyone may skip a song they asked for themselves.
+  ownSkip   Boolean @default(true)
+  /// Most songs one member may have in the queue. 0 no limit.
+  maxPerUser Int   @default(0)
+  /// Longest song in minutes. 0 no limit.
+  maxMinutes Int   @default(0)
+
+  @@map("music_config")
+}
+
+/// Who or what may not be played: a member, a song by its link or video, or a word in titles.
+model MusicBlock {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  /// "user", "song" or "word"
+  kind      String
+  value     String
+  /// Shown, like "Ear rape"
+  label     String   @default("")
+  reason    String   @default("")
+  byId      String?
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, kind, value])
+  @@map("music_block")
+}
+
+/// A message staff send with /support or !!support <name>, like the rules.
+model SupportTopic {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  name      String
+  /// More names for it.
+  aliases   Json     @default("[]")
+  description String @default("")
+  /// MessageSpec, in the "support" template context
+  message   Json
+  /// Only whoever asked sees it (slash command), or it goes to them in a direct message (text command).
+  hidden    Boolean  @default(false)
+  /// Who may send it. Empty: staff with the "support" permission.
+  roleIds   Json     @default("[]")
+  /// Anyone may send it.
+  everyone  Boolean  @default(false)
+  /// Delete the text command that sent it.
+  deleteCommand Boolean @default(true)
+  uses      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, name])
+  @@map("support_topic")
 }
 
 /// Release notes shown by /changelog. Added with /panel changelog.

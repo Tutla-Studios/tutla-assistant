@@ -1,20 +1,22 @@
 # Tutla Assistant
 
-A free, open source Discord bot for your server and for you: tickets, applications, levels, moderation, reaction roles, giveaways, embeds, image editing, music, AI, games and more. Server features are set up on a web dashboard.
+A free, open source Discord bot for your server and for you: staff management, moderation with cases, tickets, applications, levels, moderation, reaction roles, giveaways, embeds, image editing, music, AI, games and more. Server features are set up on a web dashboard.
 
 **[Website](https://assistant.tutla.net)** · [Features](https://assistant.tutla.net/features) · [Commands](https://assistant.tutla.net/commands) · [Guides](https://assistant.tutla.net/guides) · [Discord server](https://discord.tutla.net)
 
 ## Features
 
+- [Staff management](https://assistant.tutla.net/features/staff-management): points, a staff ladder with promotions, quotas, leave, shifts, reviews and a page for every staff member (Tutla Premium)
 - [Tickets](https://assistant.tutla.net/features/tickets) in private threads or channels, with transcripts
 - [Applications and forms](https://assistant.tutla.net/features/applications), accepted or rejected with a button
 - [Levels](https://assistant.tutla.net/features/levels) for chat and voice, with rank cards and role rewards
-- [Moderation](https://assistant.tutla.net/features/moderation): auto delete, autoban, logging and commands
+- [Moderation](https://assistant.tutla.net/features/moderation): cases and warnings (`!!warn` as a reply keeps the message as evidence), punishment rules, appeals, automod, raid protection, auto delete, autoban and logging
 - [Reaction roles](https://assistant.tutla.net/features/reaction-roles) with buttons, menus or reactions
 - [Giveaways](https://assistant.tutla.net/features/giveaways) with role requirements and rerolls
 - [Embed builder](https://assistant.tutla.net/features/embeds) with variables and a live preview
 - [Image studio](https://assistant.tutla.net/features/image-studio), an image editor inside Discord
-- [Music](https://assistant.tutla.net/features/music) in voice channels (Tutla Premium)
+- [Music](https://assistant.tutla.net/features/music) in voice channels, with DJ roles and a blacklist (Tutla Premium)
+- Support messages: saved answers staff send with `/support` or `!!support rules @member`
 
 ## Running it yourself
 
@@ -52,7 +54,9 @@ The files in a system's folder have the same names everywhere. Most have only so
 
 ### Adding things
 
-- **A command**: make a file with `export default defineCommand({ … })`, and add it to the list in `src/bot/commands.ts`. `slash()`, `subcommand()`, `named()` and `required()` in `src/bot/command.ts` make its options.
+- **A command**: make a file with `export default defineCommand({ … })`, and add it to the list in `src/bot/commands.ts`. `slash()`, `subcommand()`, `named()` and `required()` in `src/bot/command.ts` make its options. Discord allows 100 commands, and there are 100: add a subcommand to one that fits instead.
+- **A text command** (`!!warn`): give the command a `prefix` entry. `src/bot/prefix.ts` finds it, runs the same checks as for slash commands, and applies the server's prefix, aliases and command rules. `src/bot/helpers/args.ts` reads members, replies and lengths like `1d12h`.
+- **Who may use it**: `staffPermission` in a command's metadata lets staff roles with that permission use it, as well as members with its Discord `permissions`. `premium: 'server'` needs Tutla Premium for the server instead of the user.
 - **Answers**: `src/bot/helpers/replies.ts` has private replies, buttons, rows and files. Throw a `CommandError` to tell the user what is wrong.
 - **Something the bot does by itself**: put its events, timers and buttons in `defineSystem({ … })`, and add the system to `src/bot/systems.ts`. They run in the order of that list.
 - **Something a server can set up**: `src/systems/shared/save.ts` saves and deletes it, and `src/systems/shared/input.ts` has the checks.
@@ -66,7 +70,7 @@ The guides on [assistant.tutla.net/guides](https://assistant.tutla.net/guides) a
 
 1. Write a post in the editor on tutla.net.
 2. Under Tags, press **Assistant guide**. It adds the two tags a guide needs: `guide` and `tutla-assistant`.
-3. Optionally, add the tag of a feature to also show the guide on the page of that feature: `tickets`, `applications`, `levels`, `moderation`, `reaction-roles`, `giveaways`, `embeds`, `image-studio` or `music`.
+3. Optionally, add the tag of a feature to also show the guide on the page of that feature: `staff-management`, `tickets`, `applications`, `levels`, `moderation`, `reaction-roles`, `giveaways`, `embeds`, `image-studio` or `music`.
 4. Publish it. It is on the website within 10 minutes.
 
 ## Search engines

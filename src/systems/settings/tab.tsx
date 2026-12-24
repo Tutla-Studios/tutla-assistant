@@ -6,7 +6,7 @@ import type { TeamMember } from '@/lib/discord/servers'
 import { Entry } from '@/website/dashboard/fields'
 import { row, stack, Status, text, title, useAction } from '@/website/dashboard/ui'
 import { activatePremium, addMember, deactivatePremium, removeMember, updateSetting } from './actions'
-import type { ServerPremiumState } from '@/lib/account/server-premium'
+import type { ServerPremiumState, SlotUsage } from '@/lib/account/server-premium'
 import type { SettingField, SettingValue } from './builder'
 
 export function SettingCard({ serverId, field, saved }: { serverId: string; field: SettingField; saved: SettingValue | undefined }) {
@@ -64,9 +64,11 @@ export function SettingCard({ serverId, field, saved }: { serverId: string; fiel
 }
 
 /** Premium for the whole server: who activated it, and turning it on or off. */
-export function ServerPremiumCard({ serverId, state, canEdit, viewerHasPremium, viewerId }: {
+export function ServerPremiumCard({ serverId, state, slots, canEdit, viewerHasPremium, viewerId }: {
   serverId: string
   state: ServerPremiumState
+  /** The viewer's own activations. */
+  slots: SlotUsage
   /** Manages the server. */
   canEdit: boolean
   viewerHasPremium: boolean
@@ -121,6 +123,11 @@ export function ServerPremiumCard({ serverId, state, canEdit, viewerHasPremium, 
           )}
           <Status result={result} />
         </div>
+      )}
+      {canEdit && viewerHasPremium && (
+        <p style={text}>
+          You have activated premium on {slots.used} {slots.total === null ? '' : `of ${slots.total} `}server{(slots.total ?? slots.used) === 1 ? '' : 's'} your plan allows.
+        </p>
       )}
     </Panel>
   )

@@ -1,3 +1,4 @@
+import { loadQotd } from '@/bot/daily'
 import {
     ModalBuilder, TextInputBuilder,
     TextInputStyle,
@@ -30,6 +31,12 @@ async function shell(ctx: ChatInputCommandInteraction, cmd: string) {
       (u) => `${u.id} coins=${u.coins} xp=${u.xp} premium=${u.premium} banned=${u.banned}`,
     )
     await ctx.reply(hidden(`Tutla Shell > ldb\n${block(`discord_user (${users.length})\n` + rows.join('\n'))}`))
+    return
+  }
+  if (cmd === 'reload') {
+    // Premium and ban status are read live from the database; this refreshes the cached question of the day.
+    await loadQotd()
+    await ctx.reply(hidden('Tutla Shell > reload\nReloaded bot data.'))
     return
   }
   if (cmd === 'stats') {
@@ -68,6 +75,7 @@ export default defineCommand({
               { name: 'ldb – print the user database', value: 'ldb' },
               { name: 'stats – bot status', value: 'stats' },
               { name: 'sp – restart the bot', value: 'sp' },
+              { name: 'reload – refresh cached data, like the question of the day', value: 'reload' },
             ),
         ),
     )

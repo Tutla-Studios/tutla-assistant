@@ -10,8 +10,9 @@ import { getCatalog, getCommandPages } from '@/website/commands/catalog'
 import { Block, Card, grid, PageTitle } from '@/website/shared/content'
 import { JsonLd } from '@/website/shared/json-ld'
 import { Shell } from '@/website/shared/shell'
+import { SERVER_SLOTS } from '@/lib/account/server-premium'
 
-const DESCRIPTION = 'What Tutla Premium unlocks in Tutla Assistant: premium commands, the music player, image studio tools, regex filters and bigger daily rewards.'
+const DESCRIPTION = 'What Tutla Premium unlocks in Tutla Assistant: staff management and automod for your server, premium commands, the music player, image studio tools and more.'
 
 export const metadata = pageMeta({ title: 'Tutla Premium for Discord', description: DESCRIPTION, path: '/premium', ownImage: true })
 
@@ -46,6 +47,20 @@ export default async function Page() {
           </Card>
           <Card title="2. Connect Discord">Run /connect in Discord, or connect your Discord account on this site, so the bot knows the account is yours.</Card>
           <Card title="3. Use it everywhere">Premium works for you in every server that has Tutla Assistant, and on the dashboard.</Card>
+        </div>
+      </Block>
+
+      <Block title="For your server">
+        <div style={grid(260)}>
+          <Card title="Turn it on for a server">
+            An admin with Premium opens the server in the dashboard and turns Premium on in Settings. It stays on for as long as they keep Premium.
+          </Card>
+          <Card title="How many servers">
+            {SERVER_SLOTS.base} with Tutla Assistant Premium, {SERVER_SLOTS[1]} with Tutla Plus and {SERVER_SLOTS[2]} with Tutla Pro. You can move it to another server at any time.
+          </Card>
+          <Card title="Staff management" href="/features/staff-management">Points, a staff ladder with promotions, quotas, leave, shifts, reviews and a page for every staff member.</Card>
+          <Card title="Automod" href="/features/moderation">Spam, links, invites, capitals, mentions, raids and more, each with its own punishment.</Card>
+          <Card title="For everyone there">The premium server features work for every member of the server, without Premium of their own.</Card>
         </div>
       </Block>
 

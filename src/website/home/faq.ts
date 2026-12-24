@@ -4,7 +4,7 @@ export const FAQ = [
     id: 'free',
     title: 'Is it free?',
     content:
-      'Yes. Almost every command is free, and so are the server features. Commands marked 🔮 need Tutla Premium, and so do regex filters in auto delete and autoban. Tutla Assistant is also open source.',
+      'Yes. Almost every command is free, and so are the server features. Commands marked 🔮 need Tutla Premium, and so do staff management, automod and regex filters. Moderation with cases and warnings is free. Tutla Assistant is also open source.',
   },
   {
     id: 'setup',
@@ -17,6 +17,18 @@ export const FAQ = [
     title: 'What does "use it anywhere" mean?',
     content:
       "Add it to your Discord account instead of a server, and its commands work in any server, DM or group chat — even ones the bot isn't in.",
+  },
+  {
+    id: 'staff',
+    title: 'How does staff management work?',
+    content:
+      'Add your staff roles in the dashboard and put them on a ladder. Staff earn points for messages, tickets, cases, giveaways and support, and are promoted when they reach the next rank. Every staff member can sign in and see their own progress. It is part of Tutla Premium, and an admin with premium turns it on for the whole server.',
+  },
+  {
+    id: 'server-premium',
+    title: 'Does everyone in my server need Premium?',
+    content:
+      'No. An admin with Tutla Premium can turn it on for a server in its Settings, and then the premium server features work for everyone there, for as long as that admin keeps premium.',
   },
   {
     id: 'terms',

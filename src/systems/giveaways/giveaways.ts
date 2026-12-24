@@ -7,6 +7,7 @@ import { CommandError } from '@/bot/helpers/errors'
 import { NO_PINGS, hidden, row } from '@/bot/helpers/replies'
 import type { GiveawayEntryView } from './types'
 import { prisma } from '@/lib/database/prisma'
+import { trackSafely } from '@/systems/staff/stats'
 import { json, knownRoles, line, object, postable, whole } from '@/systems/shared/input'
 import { defineSystem, HOUR, SECOND } from '@/systems/shared/system'
 
@@ -85,6 +86,7 @@ export async function startGiveaway(guild: Guild, raw: unknown, host: Host): Pro
   const g = await prisma.giveaway.create({ data: { guildId: guild.id, channelId: channel.id, hostId: host.id, hostName: host.name, ...data } })
   try {
     const message = await channel.send(giveawayMessage(g, 0))
+    if (host.id) trackSafely(guild, host.id, 'giveaways')
     return await prisma.giveaway.update({ where: { id: g.id }, data: { messageId: message.id } })
   } catch (err) {
     await prisma.giveaway.delete({ where: { id: g.id } })

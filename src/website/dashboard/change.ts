@@ -35,7 +35,7 @@ export async function change(
     if ((need === 'admin' || need === 'staffAdmin') && access !== 'admin') throw new SettingError('Only people who can manage the Discord server can do this.')
     if (need === 'staffAdmin' && (await staffSettingsLocked(guild, viewer))) throw new SettingError('Only the owner of the server can change the staff settings.')
     const [own, server] = await Promise.all([hasPremium(viewer), serverHasPremium(guild)])
-    result = await run(guild, viewer, { premium: own || server.active, admin: access === 'admin' })
+    result = await run(guild, viewer, { premium: own || server.active, admin: access === 'admin', staff: access === 'staff' })
   } catch (err) {
     unstable_rethrow(err) // redirects
     if (err instanceof SettingError || err instanceof AccountUnavailableError) return { ok: false, error: err.message }
@@ -45,4 +45,29 @@ export async function change(
   revalidatePath(`/dashboard/${guildId}`)
   const note = result && typeof result === 'object' && 'note' in result ? String(result.note) : undefined
   return { ok: true, ...(typeof result === 'string' ? { url: result } : {}), ...(note ? { note } : {}) }
+}
+
+export type LookResult<T> = { ok: true; data: T } | { ok: false; error: string }
+
+export interface Looker {
+  guild: NonNullable<ReturnType<typeof botGuild>>
+  viewer: LinkedAccount
+  access: NonNullable<Awaited<ReturnType<typeof serverAccess>>>
+}
+
+/** Read something about a server for the dashboard, after checking that the signed-in user may see the server at all. */
+export async function look<T>(guildId: unknown, read: (who: Looker) => Promise<T>): Promise<LookResult<T>> {
+  try {
+    if (typeof guildId !== 'string' || !/^\d{15,21}$/.test(guildId)) throw new SettingError('Unknown server.')
+    const viewer = await requireViewer(`/dashboard/${guildId}`)
+    const guild = botGuild(guildId)
+    const access = guild && (await serverAccess(guild, viewer))
+    if (!guild || !access) throw new SettingError("You can't see this server.")
+    return { ok: true, data: await read({ guild, viewer, access }) }
+  } catch (err) {
+    unstable_rethrow(err)
+    if (err instanceof SettingError || err instanceof AccountUnavailableError) return { ok: false, error: err.message }
+    console.error('Dashboard read failed:', err)
+    return { ok: false, error: 'Something went wrong. Please try again.' }
+  }
 }

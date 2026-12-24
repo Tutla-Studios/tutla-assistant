@@ -7,6 +7,7 @@ import { CommandError } from '@/bot/helpers/errors'
 import { hidden } from '@/bot/helpers/replies'
 import { Cooldowns } from '@/bot/helpers/timing'
 import { components } from '@/bot/systems'
+import { ruleProblem } from '@/systems/moderation/rules'
 
 /** By "<user id>:<command>" */
 const cooldowns = new Cooldowns()
@@ -62,7 +63,12 @@ export async function execute(interaction: Interaction) {
   if (!command) return
 
   await runSafely(interaction, `/${command.data.name}`, async () => {
-    const meta = commandMeta(command, subcommandPath(interaction))
+    const path = subcommandPath(interaction)
+    const meta = commandMeta(command, path)
+    if (interaction.inCachedGuild() && interaction.channel) {
+      const problem = await ruleProblem(interaction.member, interaction.channel, [[command.data.name, path].filter(Boolean).join(' ')], 'slash')
+      if (problem) throw new CommandError(problem)
+    }
     if (!command.skipChecks && !(await commandCheck(interaction, meta))) return
     if (await onCooldown(interaction, command)) return
     await command.execute(interaction)

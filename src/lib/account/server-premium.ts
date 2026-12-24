@@ -8,9 +8,36 @@ import { prisma } from '@/lib/database/prisma'
 import { cacheDelete, cached } from '@/lib/database/redis'
 import { accountForUser, type LinkedAccount } from './account'
 import { hasPremium } from './premium'
+import { AdminLevel } from './admin-levels'
 import { SettingError } from '@/systems/settings/builder'
 
 const TTL = 5 * 60
+
+/**
+ * How many servers one account may activate premium for, by plan: Tutla Plus is tier 1 and Pro tier 2.
+ * Tutla Assistant Premium on its own, or premium given in the bot, counts as `base`.
+ */
+export const SERVER_SLOTS = { base: 1, 1: 3, 2: 10 } as const
+
+/** How many servers an account may activate. Infinity for bot admins. */
+export function serverSlots(account: LinkedAccount): number {
+  if (account.permissionLevel >= AdminLevel.Admin) return Infinity
+  return SERVER_SLOTS[account.premiumTier as 1 | 2] ?? (account.premiumTier > 2 ? SERVER_SLOTS[2] : SERVER_SLOTS.base)
+}
+
+export interface SlotUsage {
+  used: number
+  /** Null for no limit. */
+  total: number | null
+  /** The other servers they activated, so they can deactivate one. */
+  guildIds: string[]
+}
+
+export async function slotUsage(account: LinkedAccount): Promise<SlotUsage> {
+  const rows = await prisma.serverPremium.findMany({ where: { accountId: account.id }, select: { guildId: true } })
+  const total = serverSlots(account)
+  return { used: rows.length, total: Number.isFinite(total) ? total : null, guildIds: rows.map((r) => r.guildId) }
+}
 
 export interface ServerPremiumState {
   /** The premium modules are on. */
@@ -47,6 +74,10 @@ export function serverPremium(guild: Guild, manages: (account: LinkedAccount) =>
 /** Turn premium on for a server. Whoever activates it has to have premium and manage the server. */
 export async function activateServerPremium(guildId: string, account: LinkedAccount): Promise<void> {
   if (!(await hasPremium(account))) throw new SettingError('You need Tutla Premium to activate it for a server.')
+  const usage = await slotUsage(account)
+  if (usage.total !== null && !usage.guildIds.includes(guildId) && usage.used >= usage.total) {
+    throw new SettingError(`Your plan can activate premium for ${usage.total} server${usage.total === 1 ? '' : 's'}, and you are using all of them. Deactivate it on another server first.`)
+  }
   await prisma.serverPremium.upsert({
     where: { guildId },
     update: { accountId: account.id, activatedAt: new Date() },

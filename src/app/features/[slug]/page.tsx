@@ -8,7 +8,7 @@ import { pageData, pageMeta } from '@/lib/site/seo'
 import { premiumUrl } from '@/lib/site/urls'
 import { getCommandPages } from '@/website/commands/catalog'
 import { AddButtons, Block, Card, grid, GuideCards, PageTitle } from '@/website/shared/content'
-import { ChatScene, EmbedScene, FormScene, LevelScene, MusicScene, StudioScene, TicketScene } from '@/website/home/previews'
+import { ChatScene, EmbedScene, FormScene, LevelScene, MusicScene, StaffScene, StudioScene, TicketScene, WarnScene } from '@/website/home/previews'
 import { JsonLd } from '@/website/shared/json-ld'
 import { PauseButton } from '@/website/live/page-cursors'
 import '@/website/live/live.css'
@@ -18,6 +18,7 @@ import { FEATURES, type FeatureSlug } from '@/website/features/list'
 
 const SCENES: Partial<Record<FeatureSlug, ComponentType>> = {
   tickets: TicketScene, applications: FormScene, levels: LevelScene, giveaways: ChatScene, embeds: EmbedScene, 'image-studio': StudioScene, music: MusicScene,
+  'staff-management': StaffScene, moderation: WarnScene,
 }
 
 const find = async (params: PageProps<'/features/[slug]'>['params']) => {

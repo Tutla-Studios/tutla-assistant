@@ -14,6 +14,7 @@ import { CommandError } from '@/bot/helpers/errors'
 import { NO_PINGS, file, row, button } from '@/bot/helpers/replies'
 import { FORM_LIMITS, type FormConfig, type FormQuestion, type SubmissionEntry, type SubmissionStatus } from './types'
 import { prisma } from '@/lib/database/prisma'
+import { trackSafely } from '@/systems/staff/stats'
 import { getConfig } from '@/systems/shared/config'
 import { giveable, json, knownRoles, line, object, objects, oneOf, postable, strings, whole, type Editor } from '@/systems/shared/input'
 import { buildMessage, parseSpec, serverValues, userValues } from '@/systems/shared/messages'
@@ -342,6 +343,7 @@ export async function decide(guild: Guild, id: unknown, accept: boolean, rawReas
     data: { status: accept ? 'accepted' : 'rejected', reason: reason || null, reviewerName: reviewer.name, handledAt: new Date() },
   })
   if (!count) throw new SettingError('Somebody has already decided about this application.')
+  if (reviewer.id) trackSafely(guild, reviewer.id, 'applications')
 
   const form = (await getConfig(guild.id)).forms.find((f) => f.id === s.formId)
   const member = await guild.members.fetch(s.userId).catch(() => null)

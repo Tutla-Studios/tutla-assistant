@@ -1,5 +1,6 @@
 /** The pages about features. Also used in the browser, for the links to them. What is on the pages is in ./content.ts. */
 export const FEATURES = [
+  { slug: 'staff-management', name: 'Staff management', title: 'Discord Staff Management Bot' },
   { slug: 'tickets', name: 'Tickets', title: 'Discord Ticket Bot' },
   { slug: 'applications', name: 'Applications', title: 'Discord Application Bot' },
   { slug: 'levels', name: 'Levels', title: 'Discord Leveling Bot' },

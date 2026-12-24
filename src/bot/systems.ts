@@ -13,10 +13,12 @@ import { roles } from '@/systems/roles/roles'
 import { emojiKey } from '@/systems/shared/config'
 import { listener, type System, type Timer } from '@/systems/shared/system'
 import { starboards } from '@/systems/starboards/starboards'
+import { staff } from '@/systems/staff/system'
+import { moderation } from '@/systems/moderation/system'
 import { tickets } from '@/systems/tickets/tickets'
 
-/** In the order they run. Autoban and autodelete are guards: they decide whether the others get to see a member or message. */
-const SYSTEMS: readonly System[] = [autoban, autodelete, autoresponder, greetings, starboards, roles, levels, forms, tickets, giveaways, automessages, logging]
+/** In the order they run. Autoban, moderation (automod) and autodelete are guards: they decide whether the others get to see a member or message. */
+const SYSTEMS: readonly System[] = [autoban, moderation, autodelete, autoresponder, greetings, starboards, roles, levels, forms, tickets, giveaways, automessages, staff, logging]
 
 /** What handles buttons, menus and windows, by what their custom ID starts with. */
 export const components: NonNullable<System['components']> = Object.assign({}, ...SYSTEMS.map((s) => s.components))

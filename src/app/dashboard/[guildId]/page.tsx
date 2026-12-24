@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { ChannelType, PermissionFlagsBits, type Guild } from 'discord.js'
 import { requireViewer } from '@/lib/account/viewer'
-import { botGuild, getSettings, listTeam, serverAccess, serverHasPremium } from '@/lib/discord/servers'
+import { botGuild, getSettings, listTeam, serverAccess, serverHasPremium, staffSettingsLocked } from '@/lib/discord/servers'
 import { serverSettings } from '@/systems/settings'
 import { getConfig } from '@/systems/shared/config'
 import { listSubmissions } from '@/systems/forms/forms'
@@ -17,11 +17,50 @@ import { POSTABLE } from '@/systems/shared/input'
 import { Shell } from '@/website/shared/shell'
 import ServerPanel from '@/website/dashboard/server-panel'
 import { NOINDEX } from '@/lib/site/seo'
-import { staffStatus } from '@/systems/staff/staff'
+import { staffSetup, staffStatus } from '@/systems/staff/staff'
+import { ladderRoles, listTasks, openSuggestions, staffOverview, staffProfile, tasksFor } from '@/systems/staff/overview'
+import type { StaffData } from '@/systems/staff/types'
+import { ALL_STAFF_PERMISSIONS } from '@/systems/staff/permissions'
 import { STAFF_PERMISSIONS } from '@/systems/staff/permissions'
 import { StaffHome } from '@/systems/staff/tab'
+import { slotUsage } from '@/lib/account/server-premium'
+import { modSetup } from '@/systems/moderation/cases'
+import { commandRules } from '@/systems/moderation/rules'
+import type { ModData } from '@/systems/moderation/types'
+import { CasesBrowser } from '@/systems/moderation/tab'
+import { serverPrefix, textCommands } from '@/bot/prefix'
+import { musicRules } from '@/systems/music/rules'
+import { supportTopics } from '@/systems/support/support'
+import { MusicBlacklist } from '@/systems/music/tab'
+import { SupportTopics } from '@/systems/support/tab'
+
+/** What the moderation tabs need. */
+async function modData(guild: Guild): Promise<ModData> {
+  const [{ settings }, rules, prefix] = await Promise.all([modSetup(guild.id), commandRules(guild.id), serverPrefix(guild.id)])
+  return { settings, rules, prefix, commands: textCommands() }
+}
 
 export const metadata: Metadata = { title: 'Server settings', robots: NOINDEX }
+
+/** What the staff tabs need. */
+async function staffData(guild: Guild, premium: boolean, viewer: Awaited<ReturnType<typeof requireViewer>>): Promise<StaffData> {
+  const [setup, roles, rows, suggestions, tasks, locked] = await Promise.all([
+    staffSetup(guild.id), ladderRoles(guild), staffOverview(guild), openSuggestions(guild), listTasks(guild.id), staffSettingsLocked(guild, viewer),
+  ])
+  return {
+    premium,
+    settings: setup.settings,
+    roles,
+    rows,
+    suggestions,
+    tasks,
+    teamPermissions: setup.teamPermissions,
+    teamLimited: setup.teamPermissions.length !== ALL_STAFF_PERMISSIONS.length,
+    ownerOnly: setup.ownerOnly,
+    isOwner: viewer.discord?.id === guild.ownerId,
+    locked,
+  }
+}
 
 /** The choices for everything that is set up with a channel, role or emoji. */
 function choices(guild: Guild) {
@@ -59,21 +98,45 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
     // Members with a staff role who don't manage the server only see the staff pages.
     const member = viewer.discord && (await guild.members.fetch(viewer.discord.id).catch(() => null))
     if (!member) notFound()
-    const status = await staffStatus(member)
+    const [status, setup, tasks, premium, music, support, prefix] = await Promise.all([
+      staffStatus(member), staffSetup(guild.id), listTasks(guild.id), serverHasPremium(guild), musicRules(guild.id), supportTopics(guild.id), serverPrefix(guild.id),
+    ])
+    const may = (p: Parameters<typeof status.permissions.has>[0]) => status.permissions.has(p)
+    const staffTabs = [
+      ...(may('warn') || may('viewCases')
+        ? [{ id: 'cases', label: may('viewCases') ? 'Cases' : 'My cases', content: <CasesBrowser serverId={guild.id} may={{ pardon: may('pardon'), extend: may('extend'), editReason: may('editReason'), delete: false }} /> }]
+        : []),
+      ...(may('manageSupport') ? [{ id: 'support', label: 'Support messages', content: <SupportTopics serverId={guild.id} topics={support} roles={choices(guild).allRoles} values={{}} prefix={prefix} /> }] : []),
+      ...(may('musicBlacklist') ? [{ id: 'music', label: 'Music blacklist', content: <MusicBlacklist serverId={guild.id} blocks={music.blocks} /> }] : []),
+    ]
+    const { visibility } = setup.settings
+    const seesOthers = visibility.leaderboard || status.permissions.has('viewStaff')
+    const [profile, rows] = await Promise.all([
+      setup.settings.enabled ? staffProfile(guild, member.id) : null,
+      setup.settings.enabled && seesOthers ? staffOverview(guild) : null,
+    ])
+    if (profile) profile.adminNotes = null
     return (
       <Shell>
+        {!premium.active && <p style={{ marginBottom: 12 }}>Staff management needs Tutla Premium for this server.</p>}
         <StaffHome
           server={{ id: guild.id, name: guild.name, icon: guild.iconURL({ size: 128 }) }}
-          roles={status.roleIds.map((id) => guild.roles.cache.get(id)?.name ?? 'Deleted role')}
+          profile={profile}
+          roles={choices(guild).allRoles}
+          tasks={tasksFor(tasks, member)}
+          leaderboard={rows}
           permissions={[...status.permissions].map((p) => STAFF_PERMISSIONS[p])}
+          shownMetrics={visibility.metrics}
+          tabs={staffTabs}
         />
       </Shell>
     )
   }
 
-  const [values, team, config, embeds, submissions, giveaways, levels, ownPremium, serverPremium] = await Promise.all([
-    getSettings(guildId), listTeam(guildId), getConfig(guildId), listEmbeds(guildId), listSubmissions(guild), listGiveaways(guild), leaderboard(guild, 0, 25), hasPremium(viewer), serverHasPremium(guild),
+  const [values, team, config, embeds, submissions, giveaways, levels, ownPremium, serverPremium, premiumSlots] = await Promise.all([
+    getSettings(guildId), listTeam(guildId), getConfig(guildId), listEmbeds(guildId), listSubmissions(guild), listGiveaways(guild), leaderboard(guild, 0, 25), hasPremium(viewer), serverHasPremium(guild), slotUsage(viewer),
   ])
+  const [staff, moderation, music, support] = await Promise.all([staffData(guild, serverPremium.active, viewer), modData(guild), musicRules(guild.id), supportTopics(guild.id)])
   return (
     <Shell>
       <ServerPanel
@@ -96,6 +159,7 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
         team={team}
         canEditTeam={access === 'admin'}
         serverPremium={serverPremium}
+        premiumSlots={premiumSlots}
         viewerHasPremium={ownPremium}
         viewerId={viewer.id}
         clientId={process.env.DISCORD_CLIENT_ID ?? ''}
@@ -111,6 +175,10 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
           premium: ownPremium || serverPremium.active,
           admin: access === 'admin',
           viewerDiscordId: viewer.discord?.id ?? null,
+          staff,
+          moderation,
+          music,
+          support,
           defaults: { greetings: DEFAULT_GREETING, starboards: DEFAULT_STARBOARD, entry: DEFAULT_ENTRY },
           // Mentions and timestamps only become readable in Discord.
           values: Object.fromEntries(Object.entries(serverValues(guild)).filter(([, v]) => v && !v.startsWith('<'))),

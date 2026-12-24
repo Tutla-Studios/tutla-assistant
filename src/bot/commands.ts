@@ -18,9 +18,7 @@ import list from '@/commands/bot/list'
 import panel from '@/commands/bot/panel'
 import ping from '@/commands/bot/ping'
 import premium from '@/commands/bot/premium'
-import reload from '@/commands/bot/reload'
 import tutla from '@/commands/bot/tutla'
-import version from '@/commands/bot/version'
 import base64 from '@/commands/computing/base64'
 import binary from '@/commands/computing/binary'
 import calculate from '@/commands/computing/calculate'
@@ -62,7 +60,6 @@ import server from '@/commands/info/server'
 import userinfo from '@/commands/info/userinfo'
 import word from '@/commands/info/word'
 import youtube from '@/commands/info/youtube'
-import admin from '@/commands/server/admin'
 import create from '@/commands/server/create'
 import eightBall from '@/commands/tools/8ball'
 import afk from '@/commands/tools/afk'
@@ -102,6 +99,9 @@ import player from '@/systems/music/command'
 import settings from '@/systems/settings/commands/settings'
 import subscribe from '@/systems/settings/commands/subscribe'
 import starboard from '@/systems/starboards/command'
+import staffCommand from '@/systems/staff/command'
+import modCommand from '@/systems/moderation/command'
+import supportCommand from '@/systems/support/command'
 import studio from '@/systems/studio/command'
 import report from '@/systems/tracker/commands/report'
 import suggest from '@/systems/tracker/commands/suggest'
@@ -117,9 +117,9 @@ const ALL: Command[] = [
   calculate, coderoast, github, program, qr, whois, ip, search, coins, daily, pay, rob, tutlaStats, bruh,
   caption, color, colorblind, bubble, server, userinfo, word, instagram, modrinth, youtube, antinpc, fact,
   kanye, catfact, qotd, joke, chatded, advice, furry, showerthought, racisim, gay, activesite, doxx, sex,
-  match, joshify, l, nuke, rizz, admin, create, game, studio, player, list, panel, settings, changelog,
-  connect, dashboard, dm, premium, reload, report, say, subscribe, suggest, tracker, tutla, version,
-  autoresponder, embed, giveaway, greeting, leaderboard, level, logging, starboard, xp,
+  match, joshify, l, nuke, rizz, create, game, studio, player, list, panel, settings, changelog,
+  connect, dashboard, dm, premium, report, say, subscribe, suggest, tracker, tutla,
+  autoresponder, embed, giveaway, greeting, leaderboard, level, logging, starboard, xp, staffCommand, modCommand, supportCommand,
 ]
 
 export const commands = new Collection<string, Command>(ALL.map((command) => [command.data.name, command]))

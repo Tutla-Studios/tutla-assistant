@@ -23,7 +23,7 @@ const binned = (t: number, from: number, x: number, at: number) => {
 
 export const moderation: Act = {
   title: 'I keep spammers out.',
-  text: 'I delete what breaks your rules, ban suspicious accounts as they join, and log what happens.',
+  text: 'I delete what breaks your rules, keep a case for every warning and ban, and count what your staff do.',
   from: 0, to: 8.6, still: 1.6,
   pose: [
     [0, { x: -10, lx: -250, ly: 55, rx: 245, ry: 110, lh: FIST, rh: FIST, rr: 0, lr: 0, stern: 0.6, openL: 0.9, openR: 0.9, mouth: 90, curve: -6, mouthX: 0, lookX: 0, lookY: 0, open: 0, tilt: 0, happy: 0 }],

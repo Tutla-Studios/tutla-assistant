@@ -7,6 +7,10 @@ import type { GiveawayEntryView } from '@/systems/giveaways/types'
 import type { GreetingKind } from '@/systems/greetings/types'
 import type { LeaderboardEntry } from '@/systems/levels/types'
 import type { ServerConfig } from '@/systems/shared/config'
+import type { ModData } from '@/systems/moderation/types'
+import type { MusicData } from '@/systems/music/types'
+import type { SupportTopicView } from '@/systems/support/types'
+import type { StaffData } from '@/systems/staff/types'
 import { type Option, text } from './ui'
 
 export interface FeatureProps {
@@ -35,6 +39,10 @@ export interface FeatureProps {
   }
   /** What some variables really are in this server, for previews. */
   values: Record<string, string>
+  staff: StaffData
+  moderation: ModData
+  music: MusicData
+  support: SupportTopicView[]
 }
 
 export const Intro = ({ children }: { children: ReactNode }) => <p style={{ ...text, maxWidth: '75ch' }}>{children}</p>

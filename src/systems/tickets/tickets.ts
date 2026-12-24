@@ -17,6 +17,9 @@ import { knownRoles, line, maybeEmoji, maybePostable, object, objects, oneOf, wh
 import { buildMessage, channelValues, parseSpec, serverValues, userValues } from '@/systems/shared/messages'
 import { changing, deletePanel, savePanel, stored, type Kind } from '@/systems/shared/save'
 import { defineSystem } from '@/systems/shared/system'
+import { trackSafely } from '@/systems/staff/stats'
+import { staffSetup } from '@/systems/staff/staff'
+import { onDuty } from '@/systems/staff/automation'
 
 export const MAX_PANELS = 15
 const KIND: Kind = { one: 'ticket panel', many: 'ticket panels', max: MAX_PANELS }
@@ -168,6 +171,12 @@ async function open(guild: Guild, member: GuildMember, panel: TicketPanelConfig,
       const mention = await ticket.send({ content: staff.map((id) => `<@&${id}>`).join(' '), allowedMentions: { roles: staff }, ...(panel.pingStaff ? {} : { flags: 4096 /* no notification */ }) })
       if (panel.kind === 'channel' && !panel.pingStaff) await mention.delete().catch(() => null)
     }
+    // Staff on duty are pinged themselves, when the server wants that.
+    const { settings } = await staffSetup(guild.id)
+    if (settings.enabled && settings.shifts.enabled && settings.shifts.ticketPing) {
+      const duty = (await onDuty(guild.id)).filter((id) => guild.members.cache.get(id)?.roles.cache.hasAny(...staff))
+      if (duty.length) await ticket.send({ content: `On duty: ${duty.map((id) => `<@${id}>`).join(' ')}`, allowedMentions: { users: duty } }).catch(() => null)
+    }
     return ticket
   } finally {
     opening.delete(key)
@@ -221,13 +230,19 @@ async function onTicketComponent(i: ButtonInteraction | AnySelectMenuInteraction
       const embed = infoEmbed().setDescription(`${i.member} is taking care of this ticket.`)
       await i.reply({ embeds: [embed], allowedMentions: NO_PINGS })
       const claimed = controls(id, rest, false)
+      // Who claimed it is kept in the ID, for the rating when it closes.
       claimed.components[1].setDisabled(true)
+      if (claimed.components[1] instanceof ButtonBuilder) claimed.components[1].setCustomId(`ticket:claimed:${id}:${rest}:${i.user.id}`)
+      trackSafely(i.guild, i.member, 'ticketsClaimed')
       if (claimed.components[1] instanceof ButtonBuilder) claimed.components[1].setLabel(`Claimed by ${i.member.displayName}`.slice(0, 80))
       await i.message.edit({ components: [claimed] }).catch(() => null)
       return
     }
     case 'close': {
       await i.deferReply()
+      const claimer = claimerOf(i.message)
+      if (staff) trackSafely(i.guild, i.member, 'ticketsClosed')
+      void askRating(i.guild, rest, claimer ?? (staff ? i.user.id : null)).catch(() => null)
       await i.message.edit({ components: [] }).catch(() => null)
       if (ticket.isThread()) await ticket.setLocked(true, `Closed by ${i.user.username}`)
       else await ticket.permissionOverwrites.edit(rest, { ViewChannel: false, SendMessages: false }).catch(() => null)
@@ -258,6 +273,28 @@ async function onTicketComponent(i: ButtonInteraction | AnySelectMenuInteraction
       setTimeout(() => void ticket.delete(`Ticket deleted by ${i.user.username}`).catch((err: Error) => console.warn(`Can't delete a ticket in ${i.guild.name}:`, err.message)), 4000)
     }
   }
+}
+
+/** Who claimed a ticket, from the IDs of its buttons. */
+function claimerOf(message: Message): string | null {
+  for (const r of message.components) {
+    if (!('components' in r)) continue
+    for (const c of r.components) {
+      const parts = 'customId' in c && typeof c.customId === 'string' ? c.customId.split(':') : []
+      if (parts[1] === 'claimed' && parts[4]) return parts[4]
+    }
+  }
+  return null
+}
+
+/** Ask whoever opened a ticket to rate the help they got, when the server wants that. */
+async function askRating(guild: Guild, userId: string, staffId: string | null) {
+  if (!staffId || staffId === userId) return
+  const { settings } = await staffSetup(guild.id)
+  if (!settings.enabled || !settings.reviews.enabled || !settings.reviews.tickets) return
+  const member = await guild.members.fetch(userId).catch(() => null)
+  const buttons = [1, 2, 3, 4, 5].map((n) => button(`staff:rate:${guild.id}:${staffId}:${n}`, '★'.repeat(n)))
+  await member?.send({ content: `How was the help you got with your ticket in **${guild.name}**?`, components: [row(...buttons)] })
 }
 
 async function transcript(ticket: Ticket): Promise<AttachmentBuilder> {

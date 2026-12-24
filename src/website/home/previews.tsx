@@ -455,3 +455,88 @@ export function LevelScene() {
     </Scene>
   )
 }
+
+// ── moderation ───────────────────────────────────────────────────────────────
+
+interface Warn { writing: string | null; warned: boolean; muted: boolean }
+const WARN: Warn = { writing: null, warned: false, muted: false }
+const WARN_STEPS: Step<Warn>[] = [
+  { ms: 1200 },
+  { who: 'Juno', to: 'reply', ms: 700 },
+  { who: 'Juno', to: 'box', set: { writing: '!!warn spam' }, ms: 1300 },
+  { set: { writing: null, warned: true }, ms: 1500 },
+  { set: { muted: true }, ms: 2600 },
+]
+
+export function WarnScene() {
+  return (
+    <Scene label="Moderation in Discord: Juno replies to a spam message with !!warn spam, the message is kept as evidence, and the third warning mutes the member" start={WARN} steps={WARN_STEPS} still={{ warned: true, muted: true }} height={300} tall={360}>
+      {(s) => (
+        <>
+          <Head># general</Head>
+          <Message who="Kit"><span data-t="reply">FREE NITRO click here discord-gift.example</span></Message>
+          {s.warned && (
+            <Message who="Tutla Assistant">
+              <div className="live-embed"><Title>Case 41 · Warning</Title>Kit · Spamming<br /><span style={{ color: 'var(--text-muted)' }}>Evidence: FREE NITRO click here…</span></div>
+              <span style={{ color: 'var(--text-muted)' }}>3 active warnings</span>
+            </Message>
+          )}
+          {s.muted && (
+            <Message who="Tutla Assistant">
+              <div className="live-embed"><Title>Case 42 · Mute</Title>Kit · 3 warnings in 30 days · 1 hour<br /><span style={{ color: 'var(--text-muted)' }}>By a punishment rule</span></div>
+            </Message>
+          )}
+          <Box channel="#general" writing={s.writing} />
+        </>
+      )}
+    </Scene>
+  )
+}
+
+// ── staff management ─────────────────────────────────────────────────────────
+
+const STAFF = [['Juno', 'Moderator', 412], ['Maple', 'Helper', 268], ['Fern', 'Helper', 241]] as const
+interface Staff { points: number; asked: boolean; promoted: boolean }
+const STAFF_START: Staff = { points: 268, asked: false, promoted: false }
+const STAFF_STEPS: Step<Staff>[] = [
+  { set: { points: 284 }, ms: 900 },
+  { set: { points: 301 }, ms: 900 },
+  { set: { asked: true }, ms: 1400 },
+  { who: 'Juno', to: 'approve', set: { promoted: true }, ms: 1300 },
+  { ms: 2400 },
+]
+
+export function StaffScene() {
+  return (
+    <Scene label="Staff management: Maple earns points for helping, reaches the goal of the next rank, and Juno approves the promotion" start={STAFF_START} steps={STAFF_STEPS} still={{ points: 301, asked: true, promoted: true }} height={300} tall={360}>
+      {(s) => (
+        <>
+          <Head># staff-board</Head>
+          <div className="live-embed">
+            <Title>Staff leaderboard · last 30 days</Title>
+            {STAFF.map(([who, rank, points], i) => (
+              <div key={who} className="live-row" style={{ justifyContent: 'space-between' }}>
+                <span>{i + 1}. {who} · <span style={{ color: 'var(--text-muted)' }}>{who === 'Maple' && s.promoted ? 'Moderator' : rank}</span></span>
+                <strong>{who === 'Maple' ? s.points : points}</strong>
+              </div>
+            ))}
+            <div style={{ marginTop: 6, height: 6, borderRadius: 3, background: '#3a3a3a' }}>
+              <div style={{ width: `${Math.min(100, (s.points / 300) * 100)}%`, height: 6, borderRadius: 3, background: 'var(--tan-400)', transition: 'width .6s' }} />
+            </div>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>Maple: {s.points} of 300 points for Moderator</span>
+          </div>
+          {s.asked && (
+            <Message who="Tutla Assistant">
+              <div className="live-embed"><Title>Promotion suggested</Title><Mention who="Maple" /> reached 300 points: Helper → Moderator</div>
+              {!s.promoted ? (
+                <div className="live-row" style={{ marginTop: 7 }}><Press t="approve" tone="green">Approve</Press><Press tone="red">Deny</Press></div>
+              ) : (
+                <div style={{ marginTop: 7 }}>🎉 <Mention who="Maple" /> is now a Moderator. Approved by Juno.</div>
+              )}
+            </Message>
+          )}
+        </>
+      )}
+    </Scene>
+  )
+}

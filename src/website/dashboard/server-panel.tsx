@@ -8,7 +8,7 @@ import { IconBan, IconChat, IconClock, IconEmbed, IconForm, IconGift, IconInbox,
 import { SideNav } from '@/website/shared/side-nav'
 import { inviteLinks } from '@/website/shared/links'
 import { ServerPremiumCard, SettingCard, Team } from '@/systems/settings/tab'
-import type { ServerPremiumState } from '@/lib/account/server-premium'
+import type { ServerPremiumState, SlotUsage } from '@/lib/account/server-premium'
 import { ServerIcon } from './server-icon'
 import { Autoresponder } from '@/systems/autoresponder/tab'
 import { Embeds } from '@/systems/embeds/tab'
@@ -24,6 +24,11 @@ import { AutoDelete } from '@/systems/autodelete/tab'
 import { AutoMessages } from '@/systems/automessages/tab'
 import { AutoRoles, ReactionRoles } from '@/systems/roles/tab'
 import { Tickets } from '@/systems/tickets/tab'
+import { StaffOverview } from '@/systems/staff/tab'
+import { Music } from '@/systems/music/tab'
+import { Support } from '@/systems/support/tab'
+import { AutomodTab, CommandsTab, ModCases, ModSettingsTab } from '@/systems/moderation/tab'
+import { StaffAutomation, StaffRoles, StaffScoring, StaffTasks } from '@/systems/staff/setup-tab'
 import { text } from './ui'
 
 interface Props {
@@ -35,6 +40,7 @@ interface Props {
   team: TeamMember[]
   canEditTeam: boolean
   serverPremium: ServerPremiumState
+  premiumSlots: SlotUsage
   viewerHasPremium: boolean
   viewerId: string
   clientId: string
@@ -61,6 +67,30 @@ const SECTIONS: { title: string; items: Tab[] }[] = [
     ],
   },
   {
+    title: 'Staff management 🔮',
+    items: [
+      { id: 'staff', label: 'Staff overview', Icon: IconUsers, Tab: StaffOverview },
+      { id: 'staffroles', label: 'Roles & ladder', Icon: IconLevel, Tab: StaffRoles },
+      { id: 'staffscoring', label: 'Scoring', Icon: IconStar, Tab: StaffScoring },
+      { id: 'staffautomation', label: 'Automation', Icon: IconClock, Tab: StaffAutomation },
+      { id: 'stafftasks', label: 'Tasks', Icon: IconInbox, Tab: StaffTasks },
+    ],
+  },
+  {
+    title: 'Moderation 🔮',
+    items: [
+      { id: 'cases', label: 'Cases', Icon: IconLog, Tab: ModCases },
+      { id: 'moderation', label: 'Moderation settings', Icon: IconBan, Tab: ModSettingsTab },
+      { id: 'automod', label: 'Automod', Icon: IconSettings, Tab: AutomodTab },
+      { id: 'commandrules', label: 'Commands', Icon: IconPointer, Tab: CommandsTab },
+      { id: 'support', label: 'Support messages', Icon: IconChat, Tab: Support },
+      { id: 'autodelete', label: 'Auto delete', Icon: IconTrash, Tab: AutoDelete },
+      { id: 'autoban', label: 'Autoban', Icon: IconBan, Tab: AutoBan },
+      { id: 'automessages', label: 'Auto messages', Icon: IconClock, Tab: AutoMessages },
+      { id: 'autoroles', label: 'Autoroles', Icon: IconTag, Tab: AutoRoles },
+    ],
+  },
+  {
     title: 'Features',
     items: [
       { id: 'logging', label: 'Logging', Icon: IconLog, Tab: Logging },
@@ -71,15 +101,7 @@ const SECTIONS: { title: string; items: Tab[] }[] = [
       { id: 'reactionroles', label: 'Reaction roles', Icon: IconPointer, Tab: ReactionRoles },
       { id: 'giveaways', label: 'Giveaways', Icon: IconGift, Tab: Giveaways },
       { id: 'levels', label: 'Levels', Icon: IconLevel, Tab: Levels },
-    ],
-  },
-  {
-    title: 'Moderation',
-    items: [
-      { id: 'autodelete', label: 'Auto delete', Icon: IconTrash, Tab: AutoDelete },
-      { id: 'autoban', label: 'Autoban', Icon: IconBan, Tab: AutoBan },
-      { id: 'automessages', label: 'Auto messages', Icon: IconClock, Tab: AutoMessages },
-      { id: 'autoroles', label: 'Autoroles', Icon: IconTag, Tab: AutoRoles },
+      { id: 'music', label: 'Music', Icon: IconStar, Tab: Music },
     ],
   },
   {
@@ -98,7 +120,7 @@ const TABS = SECTIONS.flatMap((s) => s.items)
 
 const date = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-export default function ServerPanel({ server, details, dates, fields, values, team, canEditTeam, serverPremium, viewerHasPremium, viewerId, clientId, features, startTab }: Props) {
+export default function ServerPanel({ server, details, dates, fields, values, team, canEditTeam, serverPremium, premiumSlots, viewerHasPremium, viewerId, clientId, features, startTab }: Props) {
   const [tab, setTab] = useState(TABS.some((t) => t.id === startTab) ? startTab! : 'settings')
   const openTab = (id: string) => {
     setTab(id)
@@ -117,6 +139,9 @@ export default function ServerPanel({ server, details, dates, fields, values, te
     forms: features.config.forms.length,
     submissions: features.submissions.filter((s) => s.status === 'open').length,
     tickets: features.config.ticketPanels.length,
+    staff: features.staff.suggestions.length,
+    stafftasks: features.staff.tasks.length,
+    support: features.support.length,
   }
   const props: FeatureProps = { ...features, serverId: server.id }
   const { inviteServer } = inviteLinks(clientId)
@@ -147,7 +172,7 @@ export default function ServerPanel({ server, details, dates, fields, values, te
         <div>
           {tab === 'settings' && (
             <div style={{ display: 'grid', gap: 14, alignItems: 'start', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 380px), 1fr))' }}>
-              <ServerPremiumCard serverId={server.id} state={serverPremium} canEdit={canEditTeam} viewerHasPremium={viewerHasPremium} viewerId={viewerId} />
+              <ServerPremiumCard serverId={server.id} state={serverPremium} slots={premiumSlots} canEdit={canEditTeam} viewerHasPremium={viewerHasPremium} viewerId={viewerId} />
               {fields.map((f) => <SettingCard key={f.key} serverId={server.id} field={f} saved={values[f.key]} />)}
             </div>
           )}

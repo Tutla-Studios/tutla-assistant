@@ -11,6 +11,8 @@ export interface Editor {
   premium: boolean
   /** Manages the Discord server themselves, instead of only being on its team. */
   admin: boolean
+  /** Only staff, not on the team: staff permissions decide what they may do. */
+  staff?: boolean
 }
 
 /** A channel of the server the bot can post embeds in. */

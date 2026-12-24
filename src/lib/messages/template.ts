@@ -57,6 +57,24 @@ const STAR: Variable[] = [
   { name: 'threshold', description: 'How many it needed', sample: '5' },
 ]
 
+const STAFF_RANK: Variable[] = [
+  { name: 'rank', description: 'The new rank', sample: 'Moderator' },
+  { name: 'oldRank', description: 'The rank before. Empty when there was none', sample: 'Helper' },
+  { name: 'points', description: 'Their score in the scoring window', sample: '312' },
+  { name: 'needed', description: 'Points the rank needs', sample: '300' },
+]
+
+const CASE: Variable[] = [
+  { name: 'case.number', description: 'Number of the case', sample: '42' },
+  { name: 'case.type', description: 'What was done, like Warning or Ban', sample: 'Warning' },
+  { name: 'case.reason', description: 'The reason', sample: 'Spamming in #general' },
+  { name: 'case.duration', description: 'How long it lasts. Empty when it is forever', sample: '1 day' },
+  { name: 'case.expires', description: 'When it ends, in the reader\'s timezone. Empty when it is forever', sample: 'tomorrow at 14:30' },
+  { name: 'case.warnings', description: 'How many active warnings they have', sample: '2' },
+  { name: 'moderator', description: 'Who did it', sample: 'Moderator Max' },
+  { name: 'appeal', description: 'How to appeal, when appeals are on. Empty otherwise', sample: 'Press the button below to appeal.' },
+]
+
 /** Which variables work where. */
 export const CONTEXTS = {
   welcome: [...user('the new member'), ...CHANNEL, ...SERVER],
@@ -95,6 +113,30 @@ export const CONTEXTS = {
     { name: 'xp', description: 'All their XP', sample: '1,155' },
     { name: 'rank', description: 'Their place in the server', sample: '3' },
     { name: 'role', description: 'The role they got for it. Empty when there is none', sample: '@Regular' },
+    ...CHANNEL, ...SERVER,
+  ],
+  staffRank: [...user('the staff member'), ...STAFF_RANK, ...SERVER],
+  staffQuota: [
+    ...user('the staff member'),
+    { name: 'daysLeft', description: 'Days until the period ends', sample: '2' },
+    { name: 'period', description: '"week" or "month"', sample: 'week' },
+    { name: 'missing', description: 'What they still have to do', sample: '3 cases, 2 support messages' },
+    { name: 'points', description: 'Their points this period', sample: '48' },
+    ...SERVER,
+  ],
+  staffAward: [
+    ...user('the winner'),
+    { name: 'period', description: '"week" or "month"', sample: 'week' },
+    { name: 'points', description: 'Their points in it', sample: '512' },
+    ...SERVER,
+  ],
+  staffWelcome: [...user('the new staff member'), { name: 'rank', description: 'Their staff role', sample: 'Helper' }, ...SERVER],
+  modCase: [...user('the member it is about'), ...CASE, ...SERVER],
+  support: [
+    ...user('who it is for: the member mentioned, or else whoever asked'),
+    { name: 'author.mention', description: 'Mention of whoever sent it', sample: '@helper' },
+    { name: 'author.name', description: 'Name of whoever sent it', sample: 'Helper Hana' },
+    { name: 'topic', description: 'Name of the support message', sample: 'rules' },
     ...CHANNEL, ...SERVER,
   ],
 } satisfies Record<string, Variable[]>
