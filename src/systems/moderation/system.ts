@@ -6,7 +6,7 @@ import { hidden } from '@/bot/helpers/replies'
 import { defineSystem, listener, type Component } from '@/systems/shared/system'
 import { staffCheck } from '@/systems/staff/staff'
 import { afterDiscordAutomod, automodJoin, automodMessage } from './automod'
-import { answerAppeal, answerBan, expireCases, manualCase, modSetup, punish, submitAppeal } from './cases'
+import { answerAppeal, answerBan, expireCases, hasCases, manualCase, modSetup, punish, submitAppeal } from './cases'
 import { rememberDeleted, rememberMessage } from './history'
 import { runMass } from './mass'
 import { answerReport, makeReport } from './reports'
@@ -87,7 +87,8 @@ async function onModComponent(i: Component): Promise<unknown> {
     const channel = draft.proof ? i.guild.channels.cache.get(draft.proof.channelId) : undefined
     const proofMessage = draft.proof && channel?.isTextBased() ? await channel.messages.fetch(draft.proof.messageId).catch(() => null) : null
     const c = await punish(i.guild, { type: draft.type, user, moderator: i.member, reason: i.fields.getTextInputValue('reason'), duration: ms ? Math.round(ms / 1000) : draft.duration, evidence: draft.evidence, proofMessage })
-    const text = `**${c.userName}**: ${c.type}${c.duration ? ` for ${spellDuration(c.duration)}` : ''}, case ${c.number}${c.reason ? `: ${c.reason}` : ''}`
+    const numbered = await hasCases(i.guild)
+    const text = `**${c.userName}**: ${c.type}${c.duration ? ` for ${spellDuration(c.duration)}` : ''}${numbered ? `, case ${c.number}` : ''}${c.reason ? `: ${c.reason}` : ''}`
     if (i.message) await i.message.edit({ content: text, components: [] }).catch(() => null)
     return i.editReply(text)
   }
@@ -123,7 +124,7 @@ const everyServer = (run: (guild: Guild) => Promise<unknown>) => async (client: 
 /** Keep their last messages for cases, then let automod look at it. */
 async function onMessage(message: Message<true>): Promise<boolean> {
   const { settings } = await modSetup(message.guildId)
-  if (settings.enabled && settings.history.keep) rememberMessage(message)
+  if (settings.enabled && settings.history.keep && (await hasCases(message.guild))) rememberMessage(message)
   return automodMessage(message)
 }
 

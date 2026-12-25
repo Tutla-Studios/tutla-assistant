@@ -6,7 +6,7 @@ import { SettingError } from '@/systems/settings/builder'
 import { staffCheck } from '@/systems/staff/staff'
 import type { StaffPermission } from '@/systems/staff/permissions'
 import { type ActionResult, change, look, type Looker, type LookResult } from '@/website/dashboard/change'
-import { addCaseNote, casesCsv, changeDuration, deleteCase, editReason, pardon, searchCases, setProof } from './cases'
+import { addCaseNote, casesCsv, changeDuration, deleteCase, editReason, hasCases, pardon, searchCases, setProof } from './cases'
 import { answerReport, listReports } from './reports'
 import { saveCommandRules, saveModSettings } from './settings'
 import type { CaseQuery, CaseView, ReportView } from './types'
@@ -31,6 +31,11 @@ async function staffMay(guild: Guild, staff: boolean | undefined, discordId: str
   return member
 }
 
+/** The cases feature needs server premium, like in Discord. */
+async function casesOnly(guild: Guild): Promise<void> {
+  if (!(await hasCases(guild))) throw new SettingError('Cases need Tutla Premium for this server. An admin with premium can turn it on in Settings.')
+}
+
 /** Staff without "see every case" only find the cases they made. */
 async function onlyBy(guild: Guild, access: Looker['access'], discordId: string | undefined): Promise<string | null> {
   if (access !== 'staff') return null
@@ -41,6 +46,7 @@ async function onlyBy(guild: Guild, access: Looker['access'], discordId: string 
 
 export async function findCases(guildId: string, query: CaseQuery): Promise<LookResult<{ cases: CaseView[]; total: number; limited: boolean }>> {
   return look(guildId, async ({ guild, viewer, access }) => {
+    await casesOnly(guild)
     const q = query && typeof query === 'object' ? query : {}
     const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 100) : undefined)
     const by = await onlyBy(guild, access, viewer.discord?.id)
@@ -50,11 +56,12 @@ export async function findCases(guildId: string, query: CaseQuery): Promise<Look
 }
 
 export async function exportCases(guildId: string): Promise<LookResult<string>> {
-  return look(guildId, async ({ guild, viewer, access }) => casesCsv(guild.id, await onlyBy(guild, access, viewer.discord?.id)))
+  return look(guildId, async ({ guild, viewer, access }) => (await casesOnly(guild), casesCsv(guild.id, await onlyBy(guild, access, viewer.discord?.id))))
 }
 
 export async function pardonCase(guildId: string, number: number, reason: string): Promise<ActionResult> {
   return change(guildId, 'staff', async (guild, viewer, editor) => {
+    await casesOnly(guild)
     const me = await staffMay(guild, editor.staff, viewer.discord?.id, 'pardon')
     await pardon(guild, Number(number), me, typeof reason === 'string' ? reason : '')
   })
@@ -62,6 +69,7 @@ export async function pardonCase(guildId: string, number: number, reason: string
 
 export async function setCaseDuration(guildId: string, number: number, seconds: number): Promise<ActionResult> {
   return change(guildId, 'staff', async (guild, viewer, editor) => {
+    await casesOnly(guild)
     await staffMay(guild, editor.staff, viewer.discord?.id, 'extend')
     if (!Number.isInteger(seconds) || seconds < 60) throw new SettingError('Give a length of at least a minute.')
     await changeDuration(guild, Number(number), seconds)
@@ -70,6 +78,7 @@ export async function setCaseDuration(guildId: string, number: number, seconds: 
 
 export async function setCaseReason(guildId: string, number: number, reason: string): Promise<ActionResult> {
   return change(guildId, 'staff', async (guild, viewer, editor) => {
+    await casesOnly(guild)
     await staffMay(guild, editor.staff, viewer.discord?.id, 'editReason')
     if (typeof reason !== 'string' || !reason.trim()) throw new SettingError('Write a reason.')
     await editReason(guild, Number(number), reason)
@@ -77,11 +86,15 @@ export async function setCaseReason(guildId: string, number: number, reason: str
 }
 
 export async function removeCase(guildId: string, number: number): Promise<ActionResult> {
-  return change(guildId, 'admin', (guild) => deleteCase(guild, Number(number)))
+  return change(guildId, 'admin', async (guild) => {
+    await casesOnly(guild)
+    await deleteCase(guild, Number(number))
+  })
 }
 
 export async function noteCase(guildId: string, number: number, text: string): Promise<ActionResult> {
   return change(guildId, 'staff', async (guild, viewer, editor) => {
+    await casesOnly(guild)
     const me = await staffMay(guild, editor.staff, viewer.discord?.id, 'note')
     if (typeof text !== 'string' || !text.trim()) throw new SettingError('Write the note.')
     await addCaseNote(guild, Number(number), { id: me?.id ?? null, name: me?.displayName ?? viewer.name }, text)
@@ -90,6 +103,7 @@ export async function noteCase(guildId: string, number: number, text: string): P
 
 export async function setCaseProof(guildId: string, number: number, proof: string): Promise<ActionResult> {
   return change(guildId, 'staff', async (guild, viewer, editor) => {
+    await casesOnly(guild)
     await staffMay(guild, editor.staff, viewer.discord?.id, 'note')
     await setProof(guild, Number(number), typeof proof === 'string' ? proof : '')
   })

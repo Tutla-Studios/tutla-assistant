@@ -6,9 +6,9 @@ import { NO_PINGS } from '@/bot/helpers/replies'
 import { type AutoBanConfig, NAME_PATTERNS, type NamePattern, signCount } from './types'
 import { punish } from '@/systems/moderation/cases'
 import { prisma } from '@/lib/database/prisma'
-import { premiumPattern } from '@/systems/autodelete/autodelete'
+import { checkedPattern } from '@/systems/autodelete/autodelete'
 import { getConfig } from '@/systems/shared/config'
-import { json, knownRoles, line, maybePostable, object, oneOf, phrases, strings, whole, type Editor } from '@/systems/shared/input'
+import { json, knownRoles, line, maybePostable, object, oneOf, phrases, strings, whole } from '@/systems/shared/input'
 import { findPattern } from '@/systems/shared/pattern'
 import { plain } from '@/systems/autodelete/swears'
 import { defineSystem } from '@/systems/shared/system'
@@ -17,7 +17,7 @@ import { saveSingle } from '@/systems/shared/save'
 const PERMISSION = { ban: PermissionFlagsBits.BanMembers, kick: PermissionFlagsBits.KickMembers, timeout: PermissionFlagsBits.ModerateMembers, warn: null, none: null }
 const DONE = { ban: 'banned', kick: 'kicked', timeout: 'timed out for a day', warn: 'warned', none: 'found' }
 
-export async function saveAutoBan(guild: Guild, raw: unknown, editor: Editor): Promise<void> {
+export async function saveAutoBan(guild: Guild, raw: unknown): Promise<void> {
   const input = object(raw)
   const now = (await getConfig(guild.id)).autoBan
   const next: AutoBanConfig = {
@@ -38,7 +38,7 @@ export async function saveAutoBan(guild: Guild, raw: unknown, editor: Editor): P
     noAvatar: input.noAvatar === true,
     randomName: input.randomName === true,
     words: phrases(input.words),
-    regex: premiumPattern(input.regex, now.regex, editor),
+    regex: checkedPattern(input.regex, now.regex),
     needed: whole(input.needed ?? 1, 1, 4, 'The number of signs'),
     channelId: maybePostable(guild, input.channelId, now.channelId, 'channel for reports'),
   }

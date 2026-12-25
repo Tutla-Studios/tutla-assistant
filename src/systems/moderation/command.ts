@@ -9,7 +9,7 @@ import { inServer } from '@/systems/shared/command'
 import { staffCheck } from '@/systems/staff/staff'
 import type { StaffPermission } from '@/systems/staff/permissions'
 import { addTools, runTool, TOOL_META } from './tools'
-import { activeWarnings, addCaseNote, caseEmbed, caseView, changeDuration, clearWarnings, editReason, findCase, modSetup, pardon, punish, searchCases, setProof } from './cases'
+import { activeWarnings, addCaseNote, hasCases, caseEmbed, caseView, changeDuration, clearWarnings, editReason, findCase, modSetup, pardon, punish, searchCases, setProof } from './cases'
 import { lockAll, lockChannel, slowmode } from './channels'
 import { askMass, MASS_TYPES, massTargets, type MassFilter, type MassType } from './mass'
 import { makeReport, setReportBlock } from './reports'
@@ -47,7 +47,12 @@ const NEEDS: Record<string, { staff: StaffPermission; discord: CommandMeta['perm
   reportblock: { staff: 'reports', discord: ['ManageGuild'] },
 }
 
-const meta = (sub: string, help: string, example?: string): CommandMeta => ({ help, example, permissions: NEEDS[sub].discord, staffPermission: NEEDS[sub].staff })
+/** The cases feature needs server premium. Punishing doesn't. */
+const CASE_FEATURE = new Set(['case', 'cases', 'pardon', 'duration', 'reason', 'proof', 'casenote'])
+
+const meta = (sub: string, help: string, example?: string): CommandMeta => ({
+  help, example, permissions: NEEDS[sub].discord, staffPermission: NEEDS[sub].staff, ...(CASE_FEATURE.has(sub) ? { premium: 'server' as const } : {}),
+})
 
 async function enabled(guild: Guild) {
   const { settings } = await modSetup(guild.id)
@@ -61,16 +66,16 @@ function evidenceOf(message: Message | null): Evidence {
   return { content: message.content.slice(0, 1500) || undefined, attachments: [...message.attachments.values()].map((a) => a.url).slice(0, 5), messageUrl: message.url }
 }
 
-function confirmation(c: CaseView, warnings?: number) {
+function confirmation(c: CaseView, warnings?: number, numbered = true) {
   const done = { warn: 'warned', mute: 'muted', unmute: 'unmuted', kick: 'kicked', softban: 'softbanned', tempban: 'banned', ban: 'banned', unban: 'unbanned', note: 'noted' }[c.type]
   const extra = [c.duration && `for ${spellDuration(c.duration)}`, c.status === 'pending' && '(waiting for a second staff member)'].filter(Boolean).join(' ')
-  return `**${c.userName}** was ${done}${extra ? ` ${extra}` : ''}. Case ${c.number}${c.reason ? `: ${c.reason}` : ''}${warnings !== undefined && c.type === 'warn' ? ` · ${warnings} active warning${warnings === 1 ? '' : 's'}` : ''}`
+  return `**${c.userName}** was ${done}${extra ? ` ${extra}` : ''}.${numbered ? ` Case ${c.number}` : ''}${c.reason ? `${numbered ? ':' : ''} ${c.reason}` : ''}${warnings !== undefined && c.type === 'warn' ? ` · ${warnings} active warning${warnings === 1 ? '' : 's'}` : ''}`
 }
 
 async function act(guild: Guild, type: CaseType, user: User, moderator: GuildMember, reason: string, duration: number | null, evidence: Evidence, proofMessage: Message | null = null): Promise<string> {
   const settings = await enabled(guild)
   const c = await punish(guild, { type, user, moderator, reason, duration, evidence, proofMessage })
-  return confirmation(c, type === 'warn' ? await activeWarnings(guild.id, user.id, settings.warnExpiryDays) : undefined)
+  return confirmation(c, type === 'warn' ? await activeWarnings(guild.id, user.id, settings.warnExpiryDays) : undefined, await hasCases(guild))
 }
 
 /** The cases of a member, or the latest ones. Staff without "see every case" only see their own. */

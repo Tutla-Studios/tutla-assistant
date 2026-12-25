@@ -14,7 +14,7 @@ import { useItemForm } from '@/website/dashboard/form'
 const NEW_RULE: AutoDeleteRule = { id: 0, name: '', enabled: true, channelIds: [], swears: false, nonAscii: false, words: [], regex: null, delay: 0, warning: null }
 
 function RuleForm(props: FormProps<AutoDeleteRule>) {
-  const { item, allChannels, premium, values } = props
+  const { item, allChannels, values } = props
   const form = useItemForm(props, NEW_RULE, updateAutoDelete)
   const { value: rule, set, pending } = form
   return (
@@ -32,7 +32,7 @@ function RuleForm(props: FormProps<AutoDeleteRule>) {
       </div>
       <div style={columns()}>
         <Words label="Words or phrases" hint="With commas between them. Only whole words count." {...form.bind('words')} />
-        <RegexField {...form.bind('regex')} premium={premium} hint="Ignores capital letters, unless you write it as /regex/." />
+        <RegexField {...form.bind('regex')} hint="Ignores capital letters, unless you write it as /regex/." />
       </div>
       <Checkbox label="Tell the member why" hint="Posts a message that goes away after a few seconds." checked={!!rule.warning} disabled={pending} onChange={(e) => set({ warning: e.target.checked ? (item?.warning ?? textMessage('${user.mention}, that isn\'t allowed here.')) : null })} />
       {rule.warning && <MessageEditor context="autoDelete" values={{ ...values, rule: rule.name || 'No swearing' }} {...form.bind('warning')} value={rule.warning} />}

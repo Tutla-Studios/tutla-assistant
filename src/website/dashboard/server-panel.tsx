@@ -77,9 +77,9 @@ const SECTIONS: { title: string; items: Tab[] }[] = [
     ],
   },
   {
-    title: 'Moderation 🔮',
+    title: 'Moderation',
     items: [
-      { id: 'cases', label: 'Cases', Icon: IconLog, Tab: ModCases },
+      { id: 'cases', label: 'Cases 🔮', Icon: IconLog, Tab: ModCases },
       { id: 'reports', label: 'Reports', Icon: IconInbox, Tab: ModReports },
       { id: 'moderation', label: 'Moderation settings', Icon: IconBan, Tab: ModSettingsTab },
       { id: 'automod', label: 'Automod', Icon: IconSettings, Tab: AutomodTab },

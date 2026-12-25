@@ -5,7 +5,7 @@ import { SettingError } from '@/systems/settings/builder'
 import type { AutoDeleteRule } from './types'
 import { prisma } from '@/lib/database/prisma'
 import { getConfig } from '@/systems/shared/config'
-import { json, line, object, phrases, strings, whole, type Editor } from '@/systems/shared/input'
+import { json, line, object, phrases, strings, whole } from '@/systems/shared/input'
 import { buildMessage, channelValues, parseSpec, serverValues, userValues } from '@/systems/shared/messages'
 import { checkPattern, findPattern } from '@/systems/shared/pattern'
 import { hasNonAscii, hasPhrase, hasSwear } from './swears'
@@ -18,17 +18,16 @@ const KIND: Kind = { one: 'rule', many: 'auto delete rules', max: MAX_RULES }
 const REGEX_BUDGET = 100
 const WARNING_MS = 8000
 
-/** A regex that was there already stays, also after premium ended. */
-export function premiumPattern(raw: unknown, before: string | null | undefined, editor: Editor): string | null {
+/** A regex filter. A regex that was there already isn't checked again. */
+export function checkedPattern(raw: unknown, before: string | null | undefined): string | null {
   const regex = typeof raw === 'string' && raw.trim() ? raw.trim() : null
   if (!regex || regex === before) return regex
-  if (!editor.premium) throw new SettingError('A regex filter needs Tutla Premium.')
   if (regex.length > 500) throw new SettingError('A regex can be at most 500 characters.')
   checkPattern(regex)
   return regex
 }
 
-export async function saveAutoDelete(guild: Guild, id: unknown, raw: unknown, editor: Editor): Promise<void> {
+export async function saveAutoDelete(guild: Guild, id: unknown, raw: unknown): Promise<void> {
   const input = object(raw)
   const { autoDelete } = await getConfig(guild.id)
   const now = changing(autoDelete, id, KIND)
@@ -40,7 +39,7 @@ export async function saveAutoDelete(guild: Guild, id: unknown, raw: unknown, ed
     swears: input.swears === true,
     nonAscii: input.nonAscii === true,
     words: phrases(input.words),
-    regex: premiumPattern(input.regex, now?.regex, editor),
+    regex: checkedPattern(input.regex, now?.regex),
     delay: whole(input.delay ?? 0, 0, 604_800, 'The delay'),
     warning: input.warning ? parseSpec(input.warning, 'autoDelete') : null,
   }

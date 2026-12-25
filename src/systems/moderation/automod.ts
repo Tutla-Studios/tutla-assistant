@@ -1,7 +1,6 @@
 /** Automod: catches spam, raids and messages that aren't allowed, and punishes by the server's settings. */
 import { PermissionFlagsBits, type AutoModerationActionExecution, type Guild, type GuildMember, type Message } from 'discord.js'
 import { NO_PINGS } from '@/bot/helpers/replies'
-import { serverHasPremium } from '@/lib/discord/servers'
 import { managesServer, staffStatus } from '@/systems/staff/staff'
 import { plain } from '@/systems/autodelete/swears'
 import { modSetup, punish } from './cases'
@@ -180,7 +179,7 @@ export async function automodMessage(message: Message<true>): Promise<boolean> {
   if (!settings.enabled) return false
   const a = settings.automod
   if (!Object.keys(AUTOMOD_MODULES).some((k) => a[k as AutomodModule].enabled)) return false
-  if (!(await serverHasPremium(message.guild)).active || (await trusted(message.member))) return false
+  if (await trusted(message.member)) return false
   const found = await check(a, message)
   if (!found) return false
   return (await act(message.guild, a, found, message)).delete
@@ -195,7 +194,6 @@ export async function automodJoin(member: GuildMember): Promise<boolean> {
   const recent = joins.add(guild.id, member.id, raid.seconds * 1000)
   const now = Date.now()
   if ((raids.get(guild.id) ?? 0) < now && recent.length >= raid.joins) {
-    if (!(await serverHasPremium(guild)).active) return false
     raids.set(guild.id, now + raid.minutes * 60_000)
     const channel = raid.alertChannelId ? guild.channels.cache.get(raid.alertChannelId) : undefined
     if (channel?.isTextBased()) {
@@ -217,7 +215,7 @@ export async function afterDiscordAutomod(e: AutoModerationActionExecution): Pro
   if (e.action.type !== 1) return
   const { settings } = await modSetup(e.guild.id)
   const d = settings.automod.discord
-  if (!settings.enabled || !d.enabled || !(await serverHasPremium(e.guild)).active) return
+  if (!settings.enabled || !d.enabled) return
   const user = await e.guild.client.users.fetch(e.userId).catch(() => null)
   if (!user) return
   const rule = e.autoModerationRule?.name ?? 'a rule'

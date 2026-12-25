@@ -193,15 +193,17 @@ export function CasesBrowser({ serverId, may }: { serverId: string; may: CasePow
   )
 }
 
-function PremiumNote({ premium }: { premium: boolean }) {
-  return premium ? null : <Note tone="warning">Automod needs Tutla Premium for this server. An admin with premium can turn it on in Settings.</Note>
+/** Punishing, automod and everything else is free. Only the cases feature needs server premium. */
+export function CasesPremiumNote({ premium }: { premium: boolean }) {
+  return premium ? null : <Note tone="warning">Cases need Tutla Premium for this server: looking them up, changing them, proof, notes, saved messages and appeals. Punishments, automod, reports and everything else work without it, and cases are kept, so they are all here once an admin with premium turns it on in Settings.</Note>
 }
 
-export function ModCases({ serverId, admin }: FeatureProps) {
+export function ModCases({ serverId, admin, staff }: FeatureProps) {
   return (
     <div style={stack}>
       <Intro>Every warning, mute, kick, ban and note is a case with a number. Search them, open one to see its evidence, and pardon or change it.</Intro>
-      <CasesBrowser serverId={serverId} may={{ note: true, pardon: true, extend: true, editReason: true, delete: admin }} />
+      <CasesPremiumNote premium={staff.premium} />
+      {staff.premium && <CasesBrowser serverId={serverId} may={{ note: true, pardon: true, extend: true, editReason: true, delete: admin }} />}
     </div>
   )
 }
@@ -315,6 +317,7 @@ export function ModSettingsTab({ serverId, moderation, staff, channels, roles, a
   return (
     <div style={stack}>
       <Locked locked={staff.locked} admin={admin} />
+      <CasesPremiumNote premium={staff.premium} />
       <Intro>
         Moderation with cases, for /mod and for text commands like <code>{p}warn @member spam</code>. Reply to a message with <code>{p}warn</code> to warn its author,
         and the message is kept as evidence. Who may use the commands is set with staff roles, or else with Discord&apos;s own permissions.
@@ -538,7 +541,6 @@ export function AutomodTab({ serverId, moderation, staff, channels, roles, allRo
   const esc = part(a, setPart, 'escalate', disabled)
   return (
     <div style={stack}>
-      <PremiumNote premium={staff.premium} />
       <Locked locked={staff.locked} admin={admin} />
       <Intro>Automod looks at every message, except those of staff and people who may manage messages. What it catches becomes a case, and counts for the punishment rules.</Intro>
       {!value.enabled && <Note tone="warning">Moderation is off. Turn it on in Moderation settings for automod to work.</Note>}

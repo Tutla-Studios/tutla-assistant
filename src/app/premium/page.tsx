@@ -12,7 +12,7 @@ import { JsonLd } from '@/website/shared/json-ld'
 import { Shell } from '@/website/shared/shell'
 import { SERVER_SLOTS } from '@/lib/account/server-premium'
 
-const DESCRIPTION = 'What Tutla Premium unlocks in Tutla Assistant: staff management and automod for your server, premium commands, the music player, image studio tools and more.'
+const DESCRIPTION = 'What Tutla Premium unlocks in Tutla Assistant: staff management and moderation cases for your server, premium commands, the music player, image studio tools and more.'
 
 export const metadata = pageMeta({ title: 'Tutla Premium for Discord', description: DESCRIPTION, path: '/premium', ownImage: true })
 
@@ -59,7 +59,7 @@ export default async function Page() {
             {SERVER_SLOTS.base} with Tutla Assistant Premium, {SERVER_SLOTS[1]} with Tutla Plus and {SERVER_SLOTS[2]} with Tutla Pro. You can move it to another server at any time.
           </Card>
           <Card title="Staff management" href="/features/staff-management">Points, a staff ladder with promotions, quotas, leave, shifts, reviews and a page for every staff member.</Card>
-          <Card title="Automod" href="/features/moderation">Spam, links, invites, capitals, mentions, raids and more, each with its own punishment.</Card>
+          <Card title="Moderation cases" href="/features/moderation">Look up every warning, mute and ban by number, change or pardon them, add proof and notes, see the member's last messages, and take appeals.</Card>
           <Card title="For everyone there">The premium server features work for every member of the server, without Premium of their own.</Card>
         </div>
       </Block>
@@ -96,7 +96,6 @@ export default async function Page() {
 
       <Block title="More with Premium">
         <div style={grid(260)}>
-          <Card title="Regex filters" href="/features/moderation">Match messages with regular expressions in auto delete and auto ban rules.</Card>
           <Card title="Bigger /daily">Every /daily gives {PREMIUM_DAILY_XP.toLocaleString('en-US')} more XP and {PREMIUM_DAILY_COINS.toLocaleString('en-US')} more coins.</Card>
           <Card title="YouTube downloads">Download the video or the audio from the results of /youtube.</Card>
         </div>

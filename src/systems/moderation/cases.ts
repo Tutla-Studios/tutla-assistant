@@ -2,6 +2,7 @@
 import { ButtonStyle, PermissionFlagsBits, type Guild, type GuildMember, type Message, type User } from 'discord.js'
 import type { Prisma } from '@/generated/prisma/client'
 import { prisma } from '@/lib/database/prisma'
+import { serverHasPremium } from '@/lib/discord/servers'
 import { CommandError } from '@/bot/helpers/errors'
 import { field, infoEmbed } from '@/bot/helpers/embeds'
 import { button, NO_PINGS, row } from '@/bot/helpers/replies'
@@ -36,6 +37,18 @@ export function modSetup(guildId: string): Promise<ModSetup> {
 
 export const forgetModSetup = (guildId: string) => void setups.delete(guildId)
 
+/**
+ * Whether a server has the cases feature: looking cases up, changing them, proof, notes, saved messages
+ * and appeals. Punishing is free everywhere, and cases are kept for every server, so the punishment
+ * rules can count warnings and the history is there when premium is turned on.
+ */
+export const hasCases = async (guild: Guild) => (await serverHasPremium(guild)).active
+
+/** For the commands and dashboard pages of cases. */
+export async function needCases(guild: Guild): Promise<void> {
+  if (!(await hasCases(guild))) throw new CommandError('🔮 Cases need Tutla Premium for this server. An admin with premium can turn it on in the dashboard, under Settings. Punishing works without it.')
+}
+
 // ── cases ───────────────────────────────────────────────────────────────────
 
 type CaseRow = Awaited<ReturnType<typeof prisma.modCase.findFirstOrThrow>>
@@ -58,9 +71,9 @@ async function nextNumber(guildId: string): Promise<number> {
 
 const COLORS: Record<CaseType, number> = { warn: 0xd9a441, mute: 0xd9a441, unmute: 0x4caf7d, kick: 0xd95757, softban: 0xd95757, tempban: 0xd95757, ban: 0xb03a3a, unban: 0x4caf7d, note: 0x5b8def }
 
-/** How a case looks in Discord. */
-export function caseEmbed(c: CaseView) {
-  const embed = infoEmbed(`Case ${c.number} · ${CASE_TYPES[c.type]}`)
+/** How a case looks in Discord. Without the cases feature it has no number. */
+export function caseEmbed(c: CaseView, numbered = true) {
+  const embed = infoEmbed(numbered ? `Case ${c.number} · ${CASE_TYPES[c.type]}` : CASE_TYPES[c.type])
     .setColor(COLORS[c.type])
     .addFields(field('Member', `<@${c.userId}> (${c.userName})`), field('Moderator', c.moderatorId ? `<@${c.moderatorId}>` : c.moderatorName))
   if (c.duration) embed.addFields(field('Length', spellDuration(c.duration)))
@@ -78,7 +91,7 @@ export function caseEmbed(c: CaseView) {
 async function postLog(guild: Guild, settings: ModSettings, c: CaseView) {
   const channel = settings.logChannelId ? guild.channels.cache.get(settings.logChannelId) : undefined
   if (!channel?.isTextBased()) return
-  const posted = await channel.send({ embeds: [caseEmbed(c)], allowedMentions: NO_PINGS }).catch(() => null)
+  const posted = await channel.send({ embeds: [caseEmbed(c, await hasCases(guild))], allowedMentions: NO_PINGS }).catch(() => null)
   if (posted) await prisma.modCase.update({ where: { id: c.id }, data: { logChannelId: channel.id, logMessageId: posted.id } })
 }
 
@@ -97,7 +110,7 @@ export async function activeWarnings(guildId: string, userId: string, withinDays
 }
 
 async function appealButton(guild: Guild, settings: ModSettings, c: CaseView) {
-  return settings.appeals.enabled && settings.appeals.channelId && settings.appeals.types.includes(c.type)
+  return settings.appeals.enabled && settings.appeals.channelId && settings.appeals.types.includes(c.type) && (await hasCases(guild))
     ? [row(button(`mod:appeal:${guild.id}:${c.id}`, 'Appeal', ButtonStyle.Secondary))]
     : []
 }
@@ -246,12 +259,14 @@ export async function punish(guild: Guild, a: Action): Promise<CaseView> {
   const pending = a.type === 'ban' && staff.safety.twoPersonBans && !!a.moderator && !a.approved && !managesServer(a.moderator)
 
   // Their last message is the proof when nothing else is.
+  // Saved messages are part of the cases feature.
+  const premium = await hasCases(guild)
   let evidence = a.evidence ?? {}
-  if (!evidence.content && !evidence.messageUrl && settings.history.keep && a.type !== 'unban' && a.type !== 'unmute') {
+  if (premium && !evidence.content && !evidence.messageUrl && settings.history.keep && a.type !== 'unban' && a.type !== 'unmute') {
     const last = lastMessage(guild.id, a.user.id)
     if (last) evidence = { content: last.content, messageUrl: last.url, verified: true }
   }
-  const history = settings.history.keep ? historyOf(guild.id, a.user.id, settings.history.deleted) : []
+  const history = premium && settings.history.keep ? historyOf(guild.id, a.user.id, settings.history.deleted) : []
 
   const number = await nextNumber(guild.id)
   const row = await prisma.modCase.create({
@@ -447,7 +462,8 @@ export async function expireCases(guild: Guild): Promise<void> {
     }
     if (settings.logExpired && (c.type === 'mute' || c.type === 'tempban')) {
       const channel = settings.logChannelId ? guild.channels.cache.get(settings.logChannelId) : undefined
-      if (channel?.isTextBased()) await channel.send({ content: `⏱️ The ${c.type === 'mute' ? 'mute' : 'ban'} of <@${c.userId}> (${c.userName}) from case ${c.number} ended.`, allowedMentions: NO_PINGS }).catch(() => null)
+      const numbered = await hasCases(guild)
+      if (channel?.isTextBased()) await channel.send({ content: `⏱️ The ${c.type === 'mute' ? 'mute' : 'ban'} of <@${c.userId}> (${c.userName})${numbered ? ` from case ${c.number}` : ''} ended.`, allowedMentions: NO_PINGS }).catch(() => null)
     }
   }
   if (settings.warnExpiryDays) {
@@ -460,6 +476,7 @@ export async function expireCases(guild: Guild): Promise<void> {
 export async function submitAppeal(guild: Guild, caseId: number, user: User, text: string): Promise<string> {
   const c = await prisma.modCase.findFirst({ where: { id: caseId, guildId: guild.id } })
   if (!c || c.userId !== user.id) return 'That case is gone.'
+  if (!(await hasCases(guild))) return 'Appeals are closed in that server.'
   const { settings } = await modSetup(guild.id)
   if (!settings.appeals.enabled || !settings.appeals.types.includes(c.type as CaseType)) return 'Appeals are closed in that server.'
   if (c.status === 'pardoned' || c.status === 'expired') return 'That case is already over.'
