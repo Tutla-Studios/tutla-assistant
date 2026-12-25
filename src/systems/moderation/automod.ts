@@ -4,7 +4,7 @@ import { NO_PINGS } from '@/bot/helpers/replies'
 import { managesServer, staffStatus } from '@/systems/staff/staff'
 import { plain } from '@/systems/autodelete/swears'
 import { modSetup, punish } from './cases'
-import { postReport } from './reports'
+import { hasReports, postReport } from './reports'
 import { AUTOMOD_MODULES, type AutomodActions, type AutomodBase, type AutomodModule, type AutomodSettings, type SpecialKind } from './types'
 
 /** Recent things by member, kept for a few minutes. */
@@ -150,7 +150,7 @@ async function act(guild: Guild, a: AutomodSettings, found: Caught, message: Mes
   const run = (p: Promise<unknown>) => p.catch((err) => console.warn(`Automod of ${guild.name} couldn't punish:`, (err as Error).message))
   if (m.actions.dm) await message.author.send(m.actions.dm.slice(0, 2000).replaceAll('${server.name}', guild.name).replaceAll('${rule}', label)).catch(() => null)
   if (m.actions.roleId && message.member) await message.member.roles.add(m.actions.roleId, `Automod: ${label.toLowerCase()}`).catch(() => null)
-  if (m.actions.report) await run(postReport(guild, { reporter: null, user: message.author, reason: `Automod: ${label.toLowerCase()}`, content: message.content, messageUrl: m.actions.delete ? null : message.url }))
+  if (m.actions.report && (await hasReports(guild))) await run(postReport(guild, { reporter: null, user: message.author, reason: `Automod: ${label.toLowerCase()}`, content: message.content, messageUrl: m.actions.delete ? null : message.url }))
   if (m.actions.ban) return run(punish(guild, { ...base, type: 'ban' })).then(() => actions)
   if (m.actions.kick) return run(punish(guild, { ...base, type: 'kick' })).then(() => actions)
   if (m.actions.mute) await run(punish(guild, { ...base, type: 'mute', duration: m.actions.mute * 60 }))

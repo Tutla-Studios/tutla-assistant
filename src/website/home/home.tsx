@@ -361,7 +361,7 @@ export default function Home({ intro, clientId, categories, highlights, commandC
             <CTABanner
               icon={<span className="live-float"><IconSpark /></span>}
               title="Unlock 🔮 with Tutla Premium"
-              desc={`${premiumCommands.map((c) => `/${c}`).join(', ')}, moderation cases, and bigger daily rewards.`}
+              desc={`${premiumCommands.map((c) => `/${c}`).join(', ')}, moderation cases and reports, regex filters, and bigger daily rewards.`}
               action={<Button variant="accent" href={premiumUrl}>Get Tutla Premium</Button>}
             />
           </Reveal>

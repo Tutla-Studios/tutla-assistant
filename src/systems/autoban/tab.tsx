@@ -8,7 +8,7 @@ import { updateAutoBan } from './actions'
 import { type AutoBanConfig, NAME_PATTERNS, type NamePattern, signCount } from './types'
 import { useForm } from '@/website/dashboard/form'
 
-export function AutoBan({ serverId, config, channels, roles }: FeatureProps) {
+export function AutoBan({ serverId, config, channels, roles, premium }: FeatureProps) {
   const form = useForm<AutoBanConfig>(config.autoBan, (value) => updateAutoBan(serverId, value))
   const { value, set, pending } = form
   const signs = signCount(value)
@@ -26,7 +26,7 @@ export function AutoBan({ serverId, config, channels, roles }: FeatureProps) {
           <Input label="…but at least this old doesn't count (days)" hint="For a range of ages. 0: no upper end." type="number" min={0} max={3650} {...form.number('maxAgeDays')} />
           <Words label="Account made on" hint="Days of known spam waves, like 2025-06-07." {...form.bind('createdOn')} />
           <Words label="Name contains" hint="With commas between them. Counts as one sign." {...form.bind('words')} />
-          <RegexField {...form.bind('regex')} hint="For names. Counts as the same sign as the words." />
+          <RegexField {...form.bind('regex')} premium={premium} hint="For names. Counts as the same sign as the words." />
           <Words label="Server tags" hint="The tag next to their name, like RAID. Case sensitive, at most 4 characters." {...form.bind('tags')} />
         </div>
         <div style={checks}>

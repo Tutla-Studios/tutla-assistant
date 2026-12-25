@@ -5,5 +5,5 @@ import { type ActionResult, change } from '@/website/dashboard/change'
 import { saveAutoBan } from './autoban'
 
 export async function updateAutoBan(guildId: string, config: unknown): Promise<ActionResult> {
-  return change(guildId, 'team', (guild) => saveAutoBan(guild, config))
+  return change(guildId, 'team', (guild, _, editor) => saveAutoBan(guild, config, editor))
 }

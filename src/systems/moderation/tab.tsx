@@ -195,7 +195,7 @@ export function CasesBrowser({ serverId, may }: { serverId: string; may: CasePow
 
 /** Punishing, automod and everything else is free. Only the cases feature needs server premium. */
 export function CasesPremiumNote({ premium }: { premium: boolean }) {
-  return premium ? null : <Note tone="warning">Cases need Tutla Premium for this server: looking them up, changing them, proof, notes, saved messages and appeals. Punishments, automod, reports and everything else work without it, and cases are kept, so they are all here once an admin with premium turns it on in Settings.</Note>
+  return premium ? null : <Note tone="warning">Cases need Tutla Premium for this server: looking them up, changing them, proof, notes, saved messages and appeals. Punishments, automod and everything else except reports and regex filters work without it, and cases are kept, so they are all here once an admin with premium turns it on in Settings.</Note>
 }
 
 export function ModCases({ serverId, admin, staff }: FeatureProps) {
@@ -280,15 +280,20 @@ export function ReportsBrowser({ serverId }: { serverId: string }) {
   )
 }
 
-export function ModReports({ serverId, moderation }: FeatureProps) {
+export function ReportsPremiumNote({ premium }: { premium: boolean }) {
+  return premium ? null : <Note tone="warning">Reports need Tutla Premium for this server. An admin with premium can turn it on in Settings.</Note>
+}
+
+export function ModReports({ serverId, moderation, staff }: FeatureProps) {
   return (
     <div style={stack}>
       <Intro>
         Members report someone with <code>{moderation.prefix}report @member why</code>, or with <b>Apps → Report message</b> on a message. Reports go to the channel set in
         Moderation settings, where staff act on them with buttons, or here.
       </Intro>
-      {!moderation.settings.reports.enabled && <Note tone="warning">Reports are off. Turn them on in Moderation settings.</Note>}
-      <ReportsBrowser serverId={serverId} />
+      <ReportsPremiumNote premium={staff.premium} />
+      {staff.premium && !moderation.settings.reports.enabled && <Note tone="warning">Reports are off. Turn them on in Moderation settings.</Note>}
+      {staff.premium && <ReportsBrowser serverId={serverId} />}
     </div>
   )
 }
@@ -392,7 +397,8 @@ export function ModSettingsTab({ serverId, moderation, staff, channels, roles, a
       </Panel>
 
       <Panel style={stack}>
-        <h3 style={title}>Reports</h3>
+        <h3 style={title}>Reports 🔮</h3>
+        <ReportsPremiumNote premium={staff.premium} />
         <p style={text}>Members report with <code>{p}report @member why</code>, or with <b>Apps → Report message</b> and <b>Apps → Report member</b>. Staff act on them with buttons.</p>
         <Checkbox label="On" checked={value.reports.enabled} disabled={disabled} onChange={(e) => set({ reports: { ...value.reports, enabled: e.target.checked } })} />
         <div style={columns()}>
@@ -470,7 +476,7 @@ function Actions({ value, onChange, disabled, roles }: { value: AutomodActions; 
           <Checkbox label="Warn" {...a.check('warn')} />
           <Checkbox label="Kick" {...a.check('kick')} />
           <Checkbox label="Ban" {...a.check('ban')} />
-          <Checkbox label="Report to staff" {...a.check('report')} />
+          <Checkbox label="Report to staff 🔮" {...a.check('report')} />
         </div>
         <Input label="Minutes of mute" hint="0: none" type="number" min={0} max={40320} {...a.number('mute')} />
       </div>

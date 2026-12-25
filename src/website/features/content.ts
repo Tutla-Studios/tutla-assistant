@@ -156,7 +156,7 @@ export const CONTENT: Record<FeatureSlug, FeatureContent> = {
     points: [
       { title: 'Warn by replying', text: 'Reply to a message with !!warn spam. Its author is warned, and the message is kept as evidence, even after it is deleted.' },
       { title: 'Cases', text: 'Warnings, mutes, kicks, softbans, temporary bans, bans and notes, each with a number. Each one keeps the member\'s last messages, also deleted ones. Add proof and staff notes later, pardon them, change their length or reason, and download them all.' },
-      { title: 'Reports', text: 'Members report with !!report or with Apps → Report message. Staff warn, mute, ban, accept or ignore with one button, and the reporter is thanked.' },
+      { title: 'Reports 🔮', text: 'Members report with !!report or with Apps → Report message. Staff warn, mute, ban, accept or ignore with one button, and the reporter is thanked.' },
       { title: 'Lock channels and raids', text: '!!lock, !!lockall and !!slowmode. Punish many at once with !!massban, !!nameban or !!timeban, after checking who it hits.' },
       { title: 'Punishment rules', text: 'Three warnings in 30 days means a one-hour mute, five means a ban: you choose. Warnings stop counting after the days you set.' },
       { title: 'Automod', text: 'Spam, channel spam, repeated messages, long messages, capitals, mass mentions, emojis, invites, links, polls, zalgo, walls of text, files, image-only channels and word groups. Each does what you choose, and more when they keep at it. Also after Discord\'s own AutoMod.' },
@@ -174,7 +174,7 @@ export const CONTENT: Record<FeatureSlug, FeatureContent> = {
       'Give your staff roles the moderation permissions in Staff management, or use Discord\'s own permissions.',
       'Reply to a message with !!warn and a reason, or use /mod warn.',
     ],
-    cost: `Free: warnings, mutes, kicks and bans, punishment rules, automod, reports, channel locks, mass actions, the join guard, regex filters and up to ${MAX_RULES} auto delete rules. The cases feature needs Tutla Premium for the server: looking up and changing cases, proof, notes, saved messages and appeals. Cases are kept either way.`,
+    cost: `Free: warnings, mutes, kicks and bans, punishment rules, automod, channel locks, mass actions, the join guard and up to ${MAX_RULES} auto delete rules. These need Tutla Premium for the server: the cases feature (looking up and changing cases, proof, notes, saved messages and appeals), reports, and regex filters. Cases are kept either way.`,
     faq: [
       { question: 'Who can use the moderation commands?', answer: 'Staff roles with that permission, and members with the matching Discord permission, such as Ban Members for /mod ban. Their highest role has to be above the one of the person they act on.' },
       { question: 'What is the prefix?', answer: '!! unless you change it in Settings. Every command also works as a slash command, like /mod warn.' },

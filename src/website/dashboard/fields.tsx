@@ -56,15 +56,15 @@ export function Words({ label, hint, value, onChange, disabled }: { label: strin
 }
 
 /** A regex, which needs premium. One that is already there can be taken out without it. */
-export function RegexField({ value, onChange, disabled, hint }: { value: string | null; onChange: (value: string | null) => void; disabled?: boolean; hint: string }) {
+export function RegexField({ value, onChange, premium, disabled, hint }: { value: string | null; onChange: (value: string | null) => void; premium: boolean; disabled?: boolean; hint: string }) {
   return (
     <Input
-      label="Regex"
-      hint={hint}
+      label="Regex 🔮"
+      hint={premium ? hint : 'Needs Tutla Premium.'}
       placeholder="discord\.gg/\w+"
       value={value ?? ''}
       maxLength={500}
-      disabled={disabled}
+      disabled={disabled || (!premium && !value)}
       onChange={(e) => onChange(e.target.value || null)}
     />
   )

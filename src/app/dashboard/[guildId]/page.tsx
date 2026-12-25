@@ -28,7 +28,7 @@ import { modSetup } from '@/systems/moderation/cases'
 import { prisma } from '@/lib/database/prisma'
 import { commandRules } from '@/systems/moderation/rules'
 import type { ModData } from '@/systems/moderation/types'
-import { CasesBrowser, CasesPremiumNote, ReportsBrowser } from '@/systems/moderation/tab'
+import { CasesBrowser, CasesPremiumNote, ReportsPremiumNote, ReportsBrowser } from '@/systems/moderation/tab'
 import { serverPrefix, textCommands } from '@/bot/prefix'
 import { musicRules } from '@/systems/music/rules'
 import { supportTopics } from '@/systems/support/support'
@@ -107,7 +107,7 @@ export default async function Page({ params, searchParams }: PageProps<'/dashboa
       ...(may('warn') || may('viewCases')
         ? [{ id: 'cases', label: may('viewCases') ? 'Cases' : 'My cases', content: premium.active ? <CasesBrowser serverId={guild.id} may={{ note: may('note'), pardon: may('pardon'), extend: may('extend'), editReason: may('editReason'), delete: false }} /> : <CasesPremiumNote premium={false} /> }]
         : []),
-      ...(may('reports') ? [{ id: 'reports', label: 'Reports', content: <ReportsBrowser serverId={guild.id} /> }] : []),
+      ...(may('reports') ? [{ id: 'reports', label: 'Reports', content: premium.active ? <ReportsBrowser serverId={guild.id} /> : <ReportsPremiumNote premium={false} /> }] : []),
       ...(may('manageSupport') ? [{ id: 'support', label: 'Support messages', content: <SupportTopics serverId={guild.id} topics={support} roles={choices(guild).allRoles} values={{}} prefix={prefix} /> }] : []),
       ...(may('musicBlacklist') ? [{ id: 'music', label: 'Music blacklist', content: <MusicBlacklist serverId={guild.id} blocks={music.blocks} /> }] : []),
     ]

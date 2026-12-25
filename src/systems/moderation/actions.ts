@@ -7,7 +7,7 @@ import { staffCheck } from '@/systems/staff/staff'
 import type { StaffPermission } from '@/systems/staff/permissions'
 import { type ActionResult, change, look, type Looker, type LookResult } from '@/website/dashboard/change'
 import { addCaseNote, casesCsv, changeDuration, deleteCase, editReason, hasCases, pardon, searchCases, setProof } from './cases'
-import { answerReport, listReports } from './reports'
+import { answerReport, hasReports, listReports } from './reports'
 import { saveCommandRules, saveModSettings } from './settings'
 import type { CaseQuery, CaseView, ReportView } from './types'
 
@@ -34,6 +34,10 @@ async function staffMay(guild: Guild, staff: boolean | undefined, discordId: str
 /** The cases feature needs server premium, like in Discord. */
 async function casesOnly(guild: Guild): Promise<void> {
   if (!(await hasCases(guild))) throw new SettingError('Cases need Tutla Premium for this server. An admin with premium can turn it on in Settings.')
+}
+
+async function reportsOnly(guild: Guild): Promise<void> {
+  if (!(await hasReports(guild))) throw new SettingError('Reports need Tutla Premium for this server. An admin with premium can turn it on in Settings.')
 }
 
 /** Staff without "see every case" only find the cases they made. */
@@ -111,6 +115,7 @@ export async function setCaseProof(guildId: string, number: number, proof: strin
 
 export async function findReports(guildId: string, status: string, page: number): Promise<LookResult<{ reports: ReportView[]; total: number }>> {
   return look(guildId, async ({ guild, viewer, access }) => {
+    await reportsOnly(guild)
     if (access === 'staff') await staffMay(guild, true, viewer.discord?.id, 'reports')
     return listReports(guild.id, ['open', 'accepted', 'ignored'].includes(status) ? status : '', Math.max(0, Math.floor(Number(page) || 0)))
   })
@@ -118,6 +123,7 @@ export async function findReports(guildId: string, status: string, page: number)
 
 export async function handleReport(guildId: string, id: number, action: string): Promise<ActionResult> {
   return change(guildId, 'staff', async (guild, viewer, editor) => {
+    await reportsOnly(guild)
     if (!['warn', 'mute', 'ban', 'accept', 'ignore'].includes(action)) throw new SettingError('Choose what to do.')
     const me = await staffMay(guild, editor.staff, viewer.discord?.id, 'reports')
     if (!me) throw new SettingError('Connect the Discord account you use in this server to handle reports.')

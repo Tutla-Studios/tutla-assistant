@@ -47,8 +47,8 @@ const NEEDS: Record<string, { staff: StaffPermission; discord: CommandMeta['perm
   reportblock: { staff: 'reports', discord: ['ManageGuild'] },
 }
 
-/** The cases feature needs server premium. Punishing doesn't. */
-const CASE_FEATURE = new Set(['case', 'cases', 'pardon', 'duration', 'reason', 'proof', 'casenote'])
+/** The cases feature and reports need server premium. Punishing doesn't. */
+const CASE_FEATURE = new Set(['case', 'cases', 'pardon', 'duration', 'reason', 'proof', 'casenote', 'reportblock'])
 
 const meta = (sub: string, help: string, example?: string): CommandMeta => ({
   help, example, permissions: NEEDS[sub].discord, staffPermission: NEEDS[sub].staff, ...(CASE_FEATURE.has(sub) ? { premium: 'server' as const } : {}),

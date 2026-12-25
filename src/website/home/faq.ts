@@ -4,7 +4,7 @@ export const FAQ = [
     id: 'free',
     title: 'Is it free?',
     content:
-      'Yes. Almost every command is free, and so are the server features. Commands marked 🔮 need Tutla Premium, and so do staff management and moderation cases. Punishing, automod, reports, channel locks, the join guard and regex filters are free. Tutla Assistant is also open source.',
+      'Yes. Almost every command is free, and so are the server features. Commands marked 🔮 need Tutla Premium, and so do staff management, moderation cases, reports and regex filters. Punishing, automod, channel locks and the join guard are free. Tutla Assistant is also open source.',
   },
   {
     id: 'setup',

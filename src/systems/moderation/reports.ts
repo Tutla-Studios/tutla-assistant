@@ -4,7 +4,7 @@ import { prisma } from '@/lib/database/prisma'
 import { CommandError } from '@/bot/helpers/errors'
 import { field, infoEmbed } from '@/bot/helpers/embeds'
 import { button, NO_PINGS, row } from '@/bot/helpers/replies'
-import { forgetModSetup, modSetup, punish } from './cases'
+import { forgetModSetup, hasCases, modSetup, punish } from './cases'
 import type { ReportView } from './types'
 
 type ReportRow = Awaited<ReturnType<typeof prisma.modReport.findFirstOrThrow>>
@@ -46,7 +46,11 @@ export interface NewReport {
 }
 
 /** Keep a report and post it for staff. */
+/** Reports need server premium, like cases. */
+export const hasReports = (guild: Guild) => hasCases(guild)
+
 export async function postReport(guild: Guild, n: NewReport): Promise<ReportRow> {
+  if (!(await hasReports(guild))) throw new CommandError('🔮 Reports need Tutla Premium for this server.')
   const { settings } = await modSetup(guild.id)
   const channel = settings.reports.channelId ? guild.channels.cache.get(settings.reports.channelId) : undefined
   if (!channel?.isTextBased()) throw new CommandError('Reports are off here.')
@@ -66,6 +70,7 @@ export async function makeReport(guild: Guild, reporter: GuildMember, user: User
   const { settings } = await modSetup(guild.id)
   const r = settings.reports
   if (!settings.enabled || !r.enabled || !r.channelId) throw new CommandError('Reports are off in this server.')
+  if (!(await hasReports(guild))) throw new CommandError('🔮 Reports need Tutla Premium for this server.')
   if (r.blocked.includes(reporter.id)) throw new CommandError("You can't make reports here.")
   if (user.id === reporter.id) throw new CommandError("You can't report yourself.")
   if (user.id === guild.client.user.id) throw new CommandError("You can't report me.")
@@ -83,6 +88,7 @@ export async function answerReport(guild: Guild, id: number, action: 'warn' | 'm
   const r = await prisma.modReport.findFirst({ where: { id, guildId: guild.id } })
   if (!r) return 'That report is gone.'
   if (r.status !== 'open') return 'Somebody has already handled this.'
+  if (!(await hasReports(guild))) return '🔮 Reports need Tutla Premium for this server.'
   if (action === 'warn' || action === 'mute' || action === 'ban') {
     const user = await guild.client.users.fetch(r.userId)
     await punish(guild, { type: action, user, moderator: actor, reason: r.reason || `Report ${r.id}`, evidence: { content: r.content || undefined, messageUrl: r.messageUrl ?? undefined } })
