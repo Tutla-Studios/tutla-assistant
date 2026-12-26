@@ -16,7 +16,7 @@ const ABOUT = `**Tutla Assistant** is a multi-purpose Discord bot built by Tutla
 It offers tools, utility commands, and more — all accessible as a user-installable app.
 
 **Developer:** TutlaMC
-**Source:** github.com/TutlaMC/tutla-assistant`
+**Source:** github.com/Tutla-Studios/tutla-assistant`
 
 // ── builders ─────────────────────────────────────────────────────────────────
 
