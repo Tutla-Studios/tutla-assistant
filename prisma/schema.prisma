@@ -929,3 +929,24 @@ model ModReport {
   @@index([guildId, reporterId])
   @@map("mod_report")
 }
+
+/// A member's guess at who did it in a Riddance case (riddance.tutla.net), with /riddance in a server.
+/// Scored once the case's answer is public, the day after.
+model RiddanceGuess {
+  guildId     String
+  /// The case's date, YYYY-MM-DD.
+  date        String
+  userId      String
+  userName    String
+  suspectId   String
+  suspectName String
+  /// Null until the answer is public.
+  correct     Boolean?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@id([guildId, date, userId])
+  @@index([date, correct])
+  @@index([guildId, correct])
+  @@map("riddance_guess")
+}
