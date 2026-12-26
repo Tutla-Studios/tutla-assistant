@@ -19,9 +19,8 @@ import panel from '@/commands/bot/panel'
 import ping from '@/commands/bot/ping'
 import premium from '@/commands/bot/premium'
 import tutla from '@/commands/bot/tutla'
-import base64 from '@/commands/computing/base64'
-import binary from '@/commands/computing/binary'
 import calculate from '@/commands/computing/calculate'
+import encode from '@/commands/computing/encode'
 import coderoast from '@/commands/computing/coderoast'
 import github from '@/commands/computing/github'
 import ip from '@/commands/computing/ip'
@@ -32,7 +31,6 @@ import whois from '@/commands/computing/whois'
 import activesite from '@/commands/fun/activesite'
 import advice from '@/commands/fun/advice'
 import antinpc from '@/commands/fun/antinpc'
-import catfact from '@/commands/fun/catfact'
 import chatded from '@/commands/fun/chatded'
 import doxx from '@/commands/fun/doxx'
 import fact from '@/commands/fun/fact'
@@ -65,7 +63,6 @@ import eightBall from '@/commands/tools/8ball'
 import afk from '@/commands/tools/afk'
 import ansiformat from '@/commands/tools/ansi'
 import brain from '@/commands/tools/brain'
-import coinflip from '@/commands/tools/coinflip'
 import convert from '@/commands/tools/convert'
 import dice from '@/commands/tools/dice'
 import dm from '@/commands/tools/dm'
@@ -96,6 +93,7 @@ import level from '@/systems/levels/commands/level'
 import xp from '@/systems/levels/commands/xp'
 import logging from '@/systems/logging/command'
 import player from '@/systems/music/command'
+import riddance from '@/systems/riddance/command'
 import settings from '@/systems/settings/commands/settings'
 import subscribe from '@/systems/settings/commands/subscribe'
 import starboard from '@/systems/starboards/command'
@@ -113,12 +111,12 @@ export type { Command } from './command'
 
 /** In the order /help shows them. */
 const ALL: Command[] = [
-  ping, help, add, ansiformat, afk, eightBall, freaky, regional, brain, emoji, coinflip, dice, pokemon, roast,
-  weather, translate, time, urlshortner, poll, convert, random, ai, image, detectai, base64, binary,
+  ping, help, add, ansiformat, afk, eightBall, freaky, regional, brain, emoji, dice, pokemon, roast,
+  weather, translate, time, urlshortner, poll, convert, random, ai, image, detectai, encode,
   calculate, coderoast, github, program, qr, whois, ip, search, coins, daily, pay, rob, tutlaStats, bruh,
   caption, color, colorblind, bubble, server, userinfo, word, instagram, modrinth, youtube, antinpc, fact,
-  kanye, catfact, qotd, joke, chatded, advice, furry, showerthought, racisim, gay, activesite, doxx, sex,
-  match, joshify, l, nuke, rizz, create, game, studio, player, list, panel, settings, changelog,
+  kanye, qotd, joke, chatded, advice, furry, showerthought, racisim, gay, activesite, doxx, sex,
+  match, joshify, l, nuke, rizz, create, game, riddance, studio, player, list, panel, settings, changelog,
   connect, dashboard, dm, premium, report, say, subscribe, suggest, tracker, tutla,
   autoresponder, embed, giveaway, greeting, leaderboard, level, logging, starboard, xp, staffCommand, modCommand, supportCommand,
 ]

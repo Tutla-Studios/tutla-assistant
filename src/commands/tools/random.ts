@@ -8,6 +8,7 @@ import { pick, randInt } from '@/bot/helpers/random'
 import { cached } from '@/lib/database/redis'
 import { defineCommand, slash, named } from '@/bot/command'
 import { file } from '@/bot/helpers/replies'
+import { playBet } from '@/systems/economy/bet'
 
 const PFP_STYLES = ['adventurer', 'avataaars', 'bottts', 'fun-emoji', 'lorelei', 'micah', 'notionists', 'open-peeps', 'personas', 'pixel-art', 'thumbs'] as const
 
@@ -23,7 +24,8 @@ function burgers(): Promise<string[]> {
 
 export default defineCommand({
   category: 'Tools',
-  help: 'Picks something at random: a number, a server member, an image, a profile picture or a burger.',
+  help: 'Picks something at random: a number, a coin flip you can bet coins on (a win pays double), a server member, an image, a profile picture or a burger.',
+  example: '/random type: Coin flip coins: 50',
   data: slash('random', 'Random choice')
     .addStringOption((opt) =>
       opt
@@ -32,6 +34,7 @@ export default defineCommand({
         .setRequired(true)
         .addChoices(
           { name: 'Number', value: 'number' },
+          { name: 'Coin flip', value: 'coin' },
           { name: 'User', value: 'user' },
           { name: 'Image', value: 'image' },
           { name: 'ProfilePicture', value: 'pfp' },
@@ -40,10 +43,17 @@ export default defineCommand({
     )
     .addIntegerOption(named('range_start', 'Range start (number type only)'))
     .addIntegerOption(named('range_end', 'Range end (number type only)'))
-    .addBooleanOption(named('mention', 'Mention the user (user type only)')),
+    .addBooleanOption(named('mention', 'Mention the user (user type only)'))
+    .addIntegerOption(named('coins', 'Coins to bet (coin flip only)', { min: 1 })),
 
   async execute(ctx) {
     const type = ctx.options.getString('type', true)
+
+    if (type === 'coin') {
+      const flip = () => (Math.random() < 0.5 ? 'Heads' : 'Tails')
+      await playBet(ctx, { roll: flip, plain: (r) => r, won: (r) => `You got ${r}`, lost: (r) => `You rolled ${r}`, pays: 2 })
+      return
+    }
 
     if (type === 'number') {
       const start = ctx.options.getInteger('range_start') ?? 0

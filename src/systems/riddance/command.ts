@@ -1,12 +1,11 @@
-/** /game riddance: today's Riddance case, guesses at the killer, and the server's leaderboard. */
+/** /riddance: today's Riddance case, guesses at the killer, and the server's leaderboard. */
 import {
   ButtonStyle,
   type AutocompleteInteraction,
   type ButtonInteraction,
   type ChatInputCommandInteraction,
-  type SlashCommandSubcommandGroupBuilder,
 } from 'discord.js'
-import { subcommand } from '@/bot/command'
+import { defineCommand, serverSlash, subcommand } from '@/bot/command'
 import { field, infoEmbed, num } from '@/bot/helpers/embeds'
 import { CommandError } from '@/bot/helpers/errors'
 import { button, linkButton, NO_PINGS, row, rows } from '@/bot/helpers/replies'
@@ -89,36 +88,17 @@ async function leaderboardEmbed(guildId: string, guildName: string) {
     .setDescription(
       lines.length
         ? lines.join('\n')
-        : "Nobody here has a scored guess yet. Guesses are scored once a case's answer is out, the day after it. Start with /game riddance case.",
+        : "Nobody here has a scored guess yet. Guesses are scored once a case's answer is out, the day after it. Start with /riddance case.",
     )
     .setFooter({ text: `${num(players)} detective${players === 1 ? '' : 's'} · scored at 12:00 UTC the day after each case` })
 }
 
-/** /game riddance …: Discord allows a bot 100 slash commands, and Tutla Assistant already has 100. */
-export const RIDDANCE_SUBCOMMANDS = {
-  'riddance case': { account: false, help: "Shows today's Riddance case with a button for each suspect, so everyone in the server can guess who did it.", example: '/game riddance case' },
-  'riddance guess': { account: false, help: "Guess who did it in today's Riddance case. You can change your guess until the answer is out." },
-  'riddance leaderboard': { account: false, help: "Who in this server has solved the most Riddance cases. Guesses are scored once a case's answer is out, the day after it." },
-} as const
-
-export const riddanceGroup = (g: SlashCommandSubcommandGroupBuilder) =>
-  g
-    .setName('riddance')
-    .setDescription('Riddance, the daily murder mystery, with your server')
-    .addSubcommand(subcommand('case', "Show today's case so everyone can guess"))
-    .addSubcommand(
-      subcommand('guess', "Guess who did it in today's case").addStringOption((o) =>
-        o.setName('suspect').setDescription('Who you think did it').setRequired(true).setAutocomplete(true),
-      ),
-    )
-    .addSubcommand(subcommand('leaderboard', "This server's best detectives"))
-
-export async function riddanceAutocomplete(ctx: AutocompleteInteraction) {
+async function riddanceAutocomplete(ctx: AutocompleteInteraction) {
   const c = await todaysCase().catch(() => undefined)
   await suggest(ctx, (c?.suspects ?? []).map((s) => ({ name: s.occupation ? `${s.name}, ${s.occupation}` : s.name, value: s.id })))
 }
 
-export async function runRiddance(ctx: ChatInputCommandInteraction) {
+async function runRiddance(ctx: ChatInputCommandInteraction) {
   assertInServer(ctx)
   const sub = ctx.options.getSubcommand()
   if (sub === 'leaderboard') {
@@ -143,7 +123,7 @@ export async function runRiddance(ctx: ChatInputCommandInteraction) {
 }
 
 /** Buttons whose custom ID starts with "riddance:". */
-export async function riddanceButton(ctx: ButtonInteraction) {
+async function riddanceButton(ctx: ButtonInteraction) {
   if (!ctx.inCachedGuild()) throw new CommandError('This only works in servers I have been added to.')
   if (ctx.customId === 'riddance:lb') {
     await ctx.reply({ embeds: [await leaderboardEmbed(ctx.guildId, ctx.guild.name)], ephemeral: true, allowedMentions: NO_PINGS })
@@ -168,6 +148,29 @@ export async function riddanceButton(ctx: ButtonInteraction) {
     await ctx.message.edit({ embeds: [{ ...embed.toJSON(), fields }] }).catch(() => null)
   }
 }
+
+export default defineCommand({
+  category: 'Games',
+  scope: 'Global',
+  help: 'Riddance is a free daily murder mystery at riddance.tutla.net. Show the case here, let everyone guess the killer, and see who in the server solves the most.',
+  example: '/riddance case',
+  subcommands: {
+    case: { help: "Shows today's case with a button for each suspect, so everyone in the server can guess who did it." },
+    guess: { help: "Guess who did it in today's case. You can change your guess until the answer is out." },
+    leaderboard: { help: "Who in this server has solved the most cases. Guesses are scored once a case's answer is out, the day after it." },
+  },
+  data: serverSlash('riddance', 'Play Riddance, the daily murder mystery, with your server')
+    .addSubcommand(subcommand('case', "Show today's case so everyone can guess"))
+    .addSubcommand(
+      subcommand('guess', "Guess who did it in today's case").addStringOption((o) =>
+        o.setName('suspect').setDescription('Who you think did it').setRequired(true).setAutocomplete(true),
+      ),
+    )
+    .addSubcommand(subcommand('leaderboard', "This server's best detectives")),
+  autocomplete: riddanceAutocomplete,
+  execute: runRiddance,
+  button: riddanceButton,
+})
 
 function guessReply(c: { date: string; number: number }, name: string, r: { changed: boolean; again: boolean }, was?: string) {
   const lead = r.again ? `You already picked ${name}.` : r.changed ? `Changed your guess${was ? ` from ${was}` : ''} to ${name}.` : `Your guess for case #${c.number}: ${name}.`

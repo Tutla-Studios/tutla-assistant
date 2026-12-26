@@ -32,7 +32,7 @@ function subcommandPath({ options }: ChatInputCommandInteraction): string | null
 }
 
 /** Commands that got another name. The buttons on older messages still start with the old one. */
-const RENAMED: Record<string, string> = { photoshop: 'studio', riddance: 'game' }
+const RENAMED: Record<string, string> = { photoshop: 'studio' }
 
 export async function execute(interaction: Interaction) {
   if (interaction.isAutocomplete()) {
