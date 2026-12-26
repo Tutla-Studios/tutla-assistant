@@ -11,6 +11,7 @@ import { fetchJson } from '@/bot/helpers/http'
 import { pick } from '@/bot/helpers/random'
 import { clip, decodeHtml } from '@/bot/helpers/text'
 import { button, hidden, row } from '@/bot/helpers/replies'
+import { RIDDANCE_SUBCOMMANDS, riddanceAutocomplete, riddanceButton, riddanceGroup, runRiddance } from '@/systems/riddance/command'
 
 const moveOptions = (rows: number) => (s: import('discord.js').SlashCommandSubcommandBuilder) =>
   s
@@ -182,6 +183,7 @@ export default defineCommand({
     trivia: { help: 'Asks a trivia question. You have 15 seconds: win 100 coins if right, lose 100 if wrong.', example: '/game trivia' },
     infiniterps: { help: 'Plays rock paper scissors with any object you can think of, judged by AI.' },
     infinitecraft: { help: 'Combines any two things into something new, using AI.' },
+    ...RIDDANCE_SUBCOMMANDS,
   },
   data: slash('game', 'Play games')
     .addSubcommand((s) => moveOptions(3)(s.setName('tictactoe').setDescription('Play a game of tictactoe')))
@@ -195,9 +197,19 @@ export default defineCommand({
       subcommand('infinitecraft', 'InfiniteCraft in Discord!')
         .addStringOption(required('object_1', 'First item'))
         .addStringOption(required('object_2', 'Second item')),
-    ),
+    )
+    .addSubcommandGroup(riddanceGroup),
+
+  async autocomplete(ctx) {
+    if (ctx.options.getSubcommandGroup(false) === 'riddance') await riddanceAutocomplete(ctx)
+  },
+
+  async button(ctx) {
+    if (ctx.customId.startsWith('riddance:')) await riddanceButton(ctx)
+  },
 
   async execute(ctx) {
+    if (ctx.options.getSubcommandGroup(false) === 'riddance') return runRiddance(ctx)
     switch (ctx.options.getSubcommand()) {
       case 'tictactoe':
         return playGrid(ctx, 'tictactoe')

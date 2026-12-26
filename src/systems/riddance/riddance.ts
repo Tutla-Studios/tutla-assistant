@@ -1,5 +1,5 @@
 /**
- * Riddance (riddance.tutla.net), the daily murder mystery, played in a server: today's case, one
+ * Riddance (riddance.tutla.net), the daily murder mystery, played in a server with /game riddance: today's case, one
  * guess at the killer per member, and a server leaderboard. Guesses are scored once the case's answer
  * goes public (noon UTC the day after), so nobody here learns the answer before everyone has played.
  */
@@ -110,7 +110,7 @@ export async function answerFor(date: string): Promise<Answer | undefined> {
 
 /** A member's guess for a case. They may change it until the answer is out. */
 export async function guess(guildId: string, c: { date: string; number: number }, user: { id: string; name: string }, suspect: Suspect, now = new Date()) {
-  if (answerPublic(c.date, now)) throw new CommandError(`Case #${c.number} is closed: its answer is out. Try today's case with /riddance case.`)
+  if (answerPublic(c.date, now)) throw new CommandError(`Case #${c.number} is closed: its answer is out. Try today's case with /game riddance case.`)
   const key = { guildId_date_userId: { guildId, date: c.date, userId: user.id } }
   const before = await prisma.riddanceGuess.findUnique({ where: key })
   await prisma.riddanceGuess.upsert({

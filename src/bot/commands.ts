@@ -96,7 +96,6 @@ import level from '@/systems/levels/commands/level'
 import xp from '@/systems/levels/commands/xp'
 import logging from '@/systems/logging/command'
 import player from '@/systems/music/command'
-import riddance from '@/systems/riddance/command'
 import settings from '@/systems/settings/commands/settings'
 import subscribe from '@/systems/settings/commands/subscribe'
 import starboard from '@/systems/starboards/command'
@@ -119,7 +118,7 @@ const ALL: Command[] = [
   calculate, coderoast, github, program, qr, whois, ip, search, coins, daily, pay, rob, tutlaStats, bruh,
   caption, color, colorblind, bubble, server, userinfo, word, instagram, modrinth, youtube, antinpc, fact,
   kanye, catfact, qotd, joke, chatded, advice, furry, showerthought, racisim, gay, activesite, doxx, sex,
-  match, joshify, l, nuke, rizz, create, game, riddance, studio, player, list, panel, settings, changelog,
+  match, joshify, l, nuke, rizz, create, game, studio, player, list, panel, settings, changelog,
   connect, dashboard, dm, premium, report, say, subscribe, suggest, tracker, tutla,
   autoresponder, embed, giveaway, greeting, leaderboard, level, logging, starboard, xp, staffCommand, modCommand, supportCommand,
 ]
