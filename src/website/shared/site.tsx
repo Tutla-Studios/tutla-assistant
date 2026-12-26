@@ -1,9 +1,9 @@
 'use client'
 
-import { Button, Navbar } from '@tutla/design'
+import { Button, Navbar, TutlaFooter, type FooterColumn } from '@tutla/design'
 import { FEATURES } from '@/website/features/list'
 import { IconGithub } from './icons'
-import { GITHUB, inviteLinks, TOS } from './links'
+import { DISCORD, GITHUB, inviteLinks, TOS } from './links'
 
 export function SiteNavbar({ clientId }: { clientId: string }) {
   const { primaryHref } = inviteLinks(clientId)
@@ -31,35 +31,35 @@ export function SiteNavbar({ clientId }: { clientId: string }) {
   )
 }
 
-const PAGES = [
-  ...FEATURES.map((f) => ({ label: f.name, href: `/features/${f.slug}` })),
-  { label: 'Commands', href: '/commands' },
-  { label: 'Premium', href: '/premium' },
-  { label: 'Guides', href: '/guides' },
+/** The assistant's own footer columns. They come first; the shared Tutla columns follow below. */
+const COLUMNS: FooterColumn[] = [
+  {
+    title: 'Features',
+    links: FEATURES.map((f) => ({ label: f.name, href: `/features/${f.slug}` })),
+  },
+  {
+    title: 'Assistant',
+    links: [
+      { label: 'Commands', href: '/commands' },
+      { label: 'Premium', href: '/premium' },
+      { label: 'Guides', href: '/guides' },
+      { label: 'Dashboard', href: '/dashboard' },
+      { label: 'Support server', href: DISCORD, external: true },
+      { label: 'Source on GitHub', href: GITHUB, external: true },
+      { label: 'Terms', href: TOS, external: true },
+    ],
+  },
 ]
 
 export function SiteFooter() {
   return (
-    <footer
-      style={{
-        position: 'relative',
-        zIndex: 1,
-        borderTop: '1px solid var(--border-1)',
-        padding: '28px var(--container-pad)',
-        textAlign: 'center',
-        color: 'var(--text-muted)',
-        fontFamily: 'var(--font-mono)',
-        fontSize: '0.74rem',
-      }}
-    >
-      <nav aria-label="Pages" style={{ display: 'flex', gap: '10px 20px', justifyContent: 'center', flexWrap: 'wrap', marginBottom: 18 }}>
-        {PAGES.map((p) => <a key={p.href} href={p.href} style={{ color: 'var(--text-body)' }}>{p.label}</a>)}
-      </nav>
-      <div style={{ display: 'flex', gap: 18, justifyContent: 'center', flexWrap: 'wrap' }}>
-        <span>Tutla Assistant · by <a href="https://tutla.net" style={{ color: 'inherit' }}>Tutla</a> · free &amp; open source</span>
-        <a href={GITHUB} style={{ color: 'var(--text-gold-soft)' }}>GitHub</a>
-        <a href={TOS} style={{ color: 'var(--text-gold-soft)' }}>Terms</a>
-      </div>
-    </footer>
+    <TutlaFooter
+      brandSuffix=".assistant"
+      brandHref="/"
+      blurb="A free, open-source Discord bot for staff, tickets, levels, music and more."
+      site="assistant.tutla.net"
+      siteColumns={COLUMNS}
+      copyright={`© ${new Date().getFullYear()} Tutla. Tutla Assistant is free and open source.`}
+    />
   )
 }

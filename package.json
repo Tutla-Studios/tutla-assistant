@@ -18,7 +18,7 @@
     "@napi-rs/canvas": "^1.2.1",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "@tutla/design": "^0.4.1",
+    "@tutla/design": "^0.5.1",
     "@types/pg": "^8.23.1",
     "better-auth": "^1.7.30",
     "cheerio": "^1.2.0",
