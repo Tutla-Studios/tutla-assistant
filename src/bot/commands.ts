@@ -54,6 +54,7 @@ import color from '@/commands/image/color'
 import colorblind from '@/commands/image/colorblind'
 import instagram from '@/commands/info/instagram'
 import modrinth from '@/commands/info/modrinth'
+import tutlaWiki from '@/commands/info/wiki'
 import server from '@/commands/info/server'
 import userinfo from '@/commands/info/userinfo'
 import word from '@/commands/info/word'
@@ -114,7 +115,7 @@ const ALL: Command[] = [
   ping, help, add, ansiformat, afk, eightBall, freaky, regional, brain, emoji, dice, pokemon, roast,
   weather, translate, time, urlshortner, poll, convert, random, ai, image, detectai, encode,
   calculate, coderoast, github, program, qr, whois, ip, search, coins, daily, pay, rob, tutlaStats, bruh,
-  caption, color, colorblind, bubble, server, userinfo, word, instagram, modrinth, youtube, antinpc, fact,
+  caption, color, colorblind, bubble, server, userinfo, word, instagram, modrinth, tutlaWiki, youtube, antinpc, fact,
   kanye, qotd, joke, chatded, advice, furry, showerthought, racisim, gay, activesite, doxx, sex,
   match, joshify, l, nuke, rizz, create, game, riddance, studio, player, list, panel, settings, changelog,
   connect, dashboard, dm, premium, report, say, subscribe, suggest, tracker, tutla,
