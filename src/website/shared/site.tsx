@@ -9,7 +9,6 @@ export function SiteNavbar({ clientId }: { clientId: string }) {
   const { primaryHref } = inviteLinks(clientId)
   return (
     <Navbar
-      className="site-nav"
       brand="tutla"
       brandSuffix=".assistant"
       brandHref="/"

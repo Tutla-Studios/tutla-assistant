@@ -28,12 +28,6 @@
 /* ── Small screens ─────────────────────────────────────────────
    Components of the design system have inline styles, so changing one here needs !important. */
 
-/* The links of the navbar don't fit on a tablet: the menu button only comes below 768px. */
-@media (min-width: 768px) and (max-width: 940px) {
-  .site-nav > div { gap: 14px !important; }
-  .site-nav .tutla-nav-lnk { padding: 10px 7px !important; letter-spacing: 0.06em !important; }
-}
-
 @media (max-width: 767px) {
   /* Safari on an iPhone zooms in when you tap a field with smaller text, and doesn't zoom back out. */
   input:not([type='checkbox'], [type='radio'], [type='color']), select, textarea { font-size: 16px !important; }
@@ -44,9 +38,4 @@
 
 @media (max-width: 420px) {
   html:root { --container-pad: 18px; }
-  .site-nav > div { gap: 10px !important; }
-}
-@media (max-width: 340px) {
-  /* ".assistant" in the navbar, to leave room for the buttons. */
-  .site-nav > div:first-child > a:first-child > span + span { display: none; }
 }
